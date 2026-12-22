@@ -1,4 +1,4 @@
-"""High-level SEAF tools built on JSONata templates (Stage 4).
+"""High-level SEAF tools backed by the portal API.
 
 User input is always embedded as a JSON string literal (json.dumps), which is
 also a valid JSONata string literal, so it cannot alter the query structure.
@@ -15,9 +15,11 @@ from importlib import resources
 from typing import Any, Awaitable, Callable, TypedDict
 
 from .describe_query import build_analyze_query
-from .errors import RestClientError
+from .errors import RestClientError, RestTimeoutError
 from .jsonata_preflight import preflight
 from .metamodel_index import MetamodelIndex
+from .problems import (BUSINESS_VALIDATOR_GROUP, DEFAULT_PROBLEM_LIMIT, PROBLEM_MODES,
+                       WARMUP_HINT, build_problem_report, group_includes_business)
 from .relation_paths import (MAX_ALLOWED_STEPS, MAX_STEPS, build_section_graph,
                              find_paths, generic_fields)
 
@@ -374,6 +376,7 @@ def _version_pairs(entity: Any, rels: Iterable[Relation]) -> Iterator[tuple[str,
 RunQuery = Callable[[str], Awaitable[Any]]
 RunDataset = Callable[[str, dict[str, Any] | None], Awaitable[Any]]
 RunDatasetInline = Callable[[str | dict, str, dict[str, Any] | None], Awaitable[Any]]
+ReadProblems = Callable[[], Awaitable[list[dict[str, Any]]]]
 
 
 @dataclass(frozen=True)
@@ -407,10 +410,12 @@ def _section_fields(section: str, catalog: SectionCatalog | None) -> dict[str, s
 class SeafTools:
     def __init__(self, run_query: RunQuery, run_dataset: RunDataset | None = None,
                  run_dataset_inline: RunDatasetInline | None = None,
-                 max_chars: int = 50000, metamodel_path: str = ""):
+                 max_chars: int = 50000, metamodel_path: str = "", *,
+                 read_problems: ReadProblems | None = None):
         self.run_query = run_query
         self.run_dataset = run_dataset
         self.run_dataset_inline = run_dataset_inline
+        self.read_problems = read_problems
         self.max_chars = max_chars
         self._catalog: SectionCatalog | None = None
         self._relations: dict[str, list[Relation]] | None = None
@@ -887,6 +892,22 @@ class SeafTools:
                              "HTTP 200 with an empty body. Check field names and filters."}
         return result
 
+    async def list_problems(self, args: dict) -> dict:
+        limit = _integer_version(args.get("limit", DEFAULT_PROBLEM_LIMIT))
+        if limit is None or limit < 0:
+            return {"error": "Invalid limit: expected a non-negative integer."}
+        if self.read_problems is None:
+            return {"error": "Validation problems access is not configured."}
+        try:
+            rows = await self.read_problems()
+        except RestTimeoutError as exc:
+            return {"error": str(exc), "hint": WARMUP_HINT}
+        if not rows:
+            return {"error": "Портал не вернул ни одного валидатора.", "hint": WARMUP_HINT}
+        group = args.get("group", "")
+        business_module = group_includes_business(group) and await self.has_business_module()
+        return build_problem_report(rows, args, group=group, limit=limit, business_module=business_module)
+
     async def describe_query_result(self, args: dict) -> Any:
         query = args.get("query")
         if not isinstance(query, str) or not query.strip():
@@ -1079,6 +1100,26 @@ class SeafTools:
                  "query_goal": {"type": "string",
                                 "description": "Зачем нужен запрос (опционально, для контекста)"},
              }, ["query"])},
+            {"name": "list_problems", "title": "Проблемы валидации", "handler": self.list_problems,
+             "description": "Когда вызывать: нужны проблемы, найденные валидаторами портала, в том числе "
+                            "без бизнес-модуля. Возвращает summary по валидаторам и total после фильтров, "
+                            "но до limit, а также items с деталями и расшифровкой известных бизнес-правил. "
+                            "При нехватке места для деталей items_truncated=true, счётчики не меняются. "
+                            "coverage показывает наличие бизнес-валидаторов, а не выполнение правил. "
+                            "total: 0 означает только отсутствие проблем по фильтру, а не что модель проверена: "
+                            "правила могут быть отключены, а пробелы — приняты. "
+                            "Дальше: get_entity по object_id или get_seaf_core_api_core_storage_problems "
+                            "для сырого ответа портала.",
+             "inputSchema": schema({
+                 "group": {"type": "string", "description": f"Префикс ID валидатора, например {BUSINESS_VALIDATOR_GROUP}"},
+                 "rule_id": {"type": "string", "description": "Точный ID правила, например R-06 или schema"},
+                 "object_id": id_prop,
+                 "mode": {"type": "string", "enum": list(PROBLEM_MODES), "description": "Режим проблемы"},
+                 "include_empty": {"type": "boolean", "default": False,
+                                   "description": "Включать валидаторы без совпадений после фильтров"},
+                 "limit": {"type": "integer", "minimum": 0, "default": DEFAULT_PROBLEM_LIMIT,
+                           "description": "Макс. число items; 0 — только счётчики"},
+             }, [])},
             {"name": "inspect_sections", "title": "Обзор разделов", "handler": self.inspect_sections,
              "description": "Когда вызывать: нужны структура И образцы сразу 1-5 разделов, например перед "
                             "запросом со связями между типами. Возвращает по каждому разделу count, "

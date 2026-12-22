@@ -23,6 +23,7 @@ from .response_formatter import (format_success, format_error, format_client_err
 from .errors import SeafMCPError, RestClientError, PortalError
 from .jsonata_errors import extract_error_info
 from .jsonata_preflight import preflight
+from .problems import format_problem_report
 from .query_log import QueryLog
 from .seaf_tools import SeafTools, GUIDE_URI, load_guide
 from .response_formatter import truncate
@@ -145,10 +146,11 @@ class SeafMCPServer:
         for endpoint_id, reason in self.skipped:
             logger.debug(f"  - {endpoint_id}: {reason}")
         
-        # High-level SEAF tools (JSONata templates)
+        # High-level SEAF tools
         self.seaf_tools = SeafTools(self.run_jsonata, self.run_dataset, self.run_dataset_inline,
                                     max_chars=config.max_response_chars,
-                                    metamodel_path=config.seaf_metamodel_path)
+                                    metamodel_path=config.seaf_metamodel_path,
+                                    read_problems=self.read_problems)
         self.seaf_defs = {d["name"]: d for d in self.seaf_tools.definitions()}
         clash = set(self.seaf_defs) & set(self.tool_map)
         if clash:
@@ -345,6 +347,30 @@ class SeafMCPServer:
             return json.loads(response.body) if response.body.strip() else None
         return response.body
 
+    async def read_problems(self) -> list[dict[str, Any]]:
+        """Read validation groups from the portal; raise on REST or payload errors."""
+        response = await self.rest_client.call(
+            method="GET", path="/seaf-core/api/core/storage/problems/",
+        )
+        if not response.is_success():
+            raise _portal_error(response, "Reading validation problems")
+        rows = response.body
+        # The REST client already decoded application/json. Only fall back to
+        # decoding text when the portal omitted (or mislabeled) its JSON MIME type.
+        if isinstance(rows, str) and "application/json" not in response.headers.get("content-type", ""):
+            try:
+                rows = json.loads(rows)
+            except ValueError as exc:
+                raise RestClientError("Invalid JSON in validation problems response") from exc
+        if not isinstance(rows, list) or not all(
+            isinstance(row, dict) and isinstance(row.get("id"), str)
+            and isinstance(row.get("title"), str) and isinstance(row.get("items"), list)
+            and all(isinstance(item, dict) for item in row["items"])
+            for row in rows
+        ):
+            raise RestClientError("Invalid validation problems response: expected [{id, title, items}]")
+        return rows
+
     async def _execute_seaf_tool(self, tool_name: str, arguments: dict[str, Any]) -> str:
         definition = self.seaf_defs[tool_name]
         props = definition["inputSchema"]["properties"]
@@ -376,6 +402,8 @@ class SeafMCPServer:
         if empty_note is not None and not isinstance(result, str):
             return empty_note
         text = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, indent=2)
+        if tool_name == "list_problems" and "items" in result:
+            return format_problem_report(result, self.config.max_response_chars, text)
         return truncate(text, self.config.max_response_chars,
                         details=describe_result_size(result))
 

@@ -1,10 +1,11 @@
 """Tests for the Streamable HTTP transport.
 
-stdio stays the default; the HTTP mode serves the same 17 tools at /mcp in
+stdio stays the default; the HTTP mode serves the same tools at /mcp in
 stateless mode, with Host/Origin validation against DNS rebinding.
 """
 
 import asyncio
+import json
 import os
 import socket
 import sys
@@ -61,6 +62,8 @@ async def http_server():
     def portal_handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/health":
             return httpx.Response(200, json={"message": "app is alive"})
+        if request.url.path == "/seaf-core/api/core/storage/problems/":
+            return httpx.Response(200, json=[{"id": "example.validator.core", "title": "Core", "items": []}])
         return httpx.Response(404, json={"message": "not mocked"})
     server.rest_client.client = httpx.AsyncClient(
         transport=httpx.MockTransport(portal_handler), timeout=30)
@@ -82,9 +85,17 @@ async def test_http_initialize_list_tools_and_call(http_server):
             init = await session.initialize()
             assert init.serverInfo.name
             tools = await session.list_tools()
-            assert len(tools.tools) == 17
+            assert {"get_health", "list_problems", "get_seaf_core_api_core_storage_problems"} <= {
+                tool.name for tool in tools.tools
+            }
             result = await session.call_tool("get_health", {})
             assert "app is alive" in result.content[0].text
+            problems = await session.call_tool("list_problems", {"group": "example.validator", "include_empty": True})
+            assert not problems.isError
+            assert json.loads(problems.content[0].text) == {
+                "summary": [{"validator": "example.validator.core", "title": "Core", "count": 0}],
+                "items": [], "total": 0,
+            }
 
 
 async def test_foreign_origin_rejected(http_server):

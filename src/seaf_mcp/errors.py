@@ -26,6 +26,10 @@ class RestClientError(SeafMCPError):
     pass
 
 
+class RestTimeoutError(RestClientError):
+    """A request to the portal timed out."""
+
+
 class PortalError(RestClientError):
     """Structured portal/API error: HTTP status + JSONata error details.
 

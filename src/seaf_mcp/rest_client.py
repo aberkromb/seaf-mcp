@@ -10,7 +10,7 @@ from urllib.parse import quote
 
 import httpx
 
-from .errors import RestClientError
+from .errors import RestClientError, RestTimeoutError
 
 logger = logging.getLogger(__name__)
 
@@ -199,7 +199,7 @@ class RestClient:
                     await asyncio.sleep(delay)
                     continue
                 if isinstance(e, httpx.ConnectTimeout):
-                    raise RestClientError(
+                    raise RestTimeoutError(
                         f"Connect to {self.base_url} timed out after {self.timeout}s "
                         f"({attempts} attempts). Check API_BASE_URL and network access.")
                 raise RestClientError(
@@ -208,7 +208,7 @@ class RestClient:
                     "use http://host.docker.internal:<port> for a service on the host)."
                 )
             except httpx.TimeoutException:
-                raise RestClientError(
+                raise RestTimeoutError(
                     f"Request timed out after {self.timeout}s. "
                     "Try a narrower query or increase REQUEST_TIMEOUT."
                 )

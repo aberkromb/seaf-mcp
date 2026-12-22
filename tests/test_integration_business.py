@@ -166,3 +166,13 @@ async def test_option_relations_fit_default_limit(server):
         "demo.evidence.smb_monthly.e3": [{"version": 1, "target_row": "d01"}],
         "demo.evidence.smb_monthly.e4": [{"version": 1, "target_row": "d11"}],
     }
+
+
+async def test_list_problems_on_business_demo(server):
+    group = "seaf.metamodel.business"
+    response = json.loads(await server._execute_tool("list_problems", {"group": group}))
+    assert response == {"summary": [], "items": [], "total": 0,
+                        "coverage": {"expected": 21, "present": 21, "missing": []}}
+    with_empty = json.loads(await server._execute_tool("list_problems", {"group": group, "include_empty": True}))
+    assert len(with_empty["summary"]) == 21
+    assert all(row["count"] == 0 and row["validator"].startswith(group + ".") for row in with_empty["summary"])

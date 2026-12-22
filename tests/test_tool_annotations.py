@@ -52,6 +52,8 @@ async def test_titles_present():
     # высокоуровневый tool
     assert by_name["list_sections"].title == "Разделы модели"
     assert by_name["describe_query_result"].title == "Описание результата запроса"
+    assert by_name["list_problems"].title == "Проблемы валидации"
+    assert by_name["list_problems"].annotations.readOnlyHint is True
     # raw tool из каталога
     assert by_name["seaf_jsonata_query"].title == "Запрос JSONata"
     assert by_name["get_health"].title == "Проверка портала"
