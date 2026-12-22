@@ -1,0 +1,112 @@
+[
+  {
+    "id": "seaf.metamodel.business",
+    "items": [],
+    "title": "Бизнес-модель изменений"
+  },
+  {
+    "id": "seaf.metamodel.business.provenance",
+    "items": [],
+    "title": "У неизвестного факта указан выясняющий"
+  },
+  {
+    "id": "seaf.metamodel.business.r01",
+    "items": [],
+    "title": "Есть цель и путь от рычага до целевого показателя"
+  },
+  {
+    "id": "seaf.metamodel.business.r02",
+    "items": [],
+    "title": "Механизм не опирается на неизвестные и опровергнутые связи"
+  },
+  {
+    "id": "seaf.metamodel.business.r03",
+    "items": [],
+    "title": "У показателя есть владелец, источник и база"
+  },
+  {
+    "id": "seaf.metamodel.business.r04",
+    "items": [],
+    "title": "Версии показателя согласованы"
+  },
+  {
+    "id": "seaf.metamodel.business.r05",
+    "items": [],
+    "title": "Есть вариант «Ничего не делать» и контрфакт"
+  },
+  {
+    "id": "seaf.metamodel.business.r06",
+    "items": [],
+    "title": "Строки дельты подтверждены владельцами"
+  },
+  {
+    "id": "seaf.metamodel.business.r07",
+    "items": [],
+    "title": "Затронутые обязательства проверены"
+  },
+  {
+    "id": "seaf.metamodel.business.r08",
+    "items": [],
+    "title": "Обратимость соразмерна проверенности допущений"
+  },
+  {
+    "id": "seaf.metamodel.business.r09",
+    "items": [],
+    "title": "Пересечения по показателю разделены или оцениваются совместно"
+  },
+  {
+    "id": "seaf.metamodel.business.r10",
+    "items": [],
+    "title": "По прошедшему окну есть разбор"
+  },
+  {
+    "id": "seaf.metamodel.business.r11",
+    "items": [],
+    "title": "Обмен ценностью сбалансирован или защищён"
+  },
+  {
+    "id": "seaf.metamodel.business.r12",
+    "items": [],
+    "title": "У стадии есть способность, у способности — владелец"
+  },
+  {
+    "id": "seaf.metamodel.business.r13",
+    "items": [],
+    "title": "Прогноз сверен с классом сравнения"
+  },
+  {
+    "id": "seaf.metamodel.business.r14",
+    "items": [],
+    "title": "Разбор дал выводы по утверждениям"
+  },
+  {
+    "id": "seaf.metamodel.business.r15",
+    "items": [],
+    "title": "Факт внедрения подтверждён датой, охватом и источником"
+  },
+  {
+    "id": "seaf.metamodel.business.r16",
+    "items": [],
+    "title": "Расчёт воспроизводим"
+  },
+  {
+    "id": "seaf.metamodel.business.r17",
+    "items": [],
+    "title": "Вывод не шире возможностей проверки"
+  },
+  {
+    "id": "seaf.metamodel.business.r18",
+    "items": [],
+    "title": "План и версии вмешательства не смешаны"
+  },
+  {
+    "id": "seaf.metamodel.business.refs",
+    "items": [],
+    "title": "Версионные и локальные ссылки разрешаются"
+  },
+  {
+    "id": "seaf.metamodel.business.schema",
+    "items": [],
+    "title": "Объекты соответствуют схеме"
+  }
+]

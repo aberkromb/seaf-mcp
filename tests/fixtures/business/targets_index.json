@@ -1,0 +1,302 @@
+[
+  {
+    "id": "demo.activity.smb_subscription",
+    "section": "seaf.company.change.activities",
+    "title": "Помесячная подписка на продвижение для МСБ"
+  },
+  {
+    "id": "demo.app_system.billing",
+    "section": "seaf.company.systems",
+    "title": "Биллинг"
+  },
+  {
+    "id": "demo.app_system.cabinet",
+    "section": "seaf.company.systems",
+    "title": "Личный кабинет организации"
+  },
+  {
+    "id": "demo.assumption.smb_monthly.a1",
+    "section": "seaf.company.business.assumptions",
+    "title": "Барьер — размер разового платежа"
+  },
+  {
+    "id": "demo.assumption.smb_monthly.a2",
+    "section": "seaf.company.business.assumptions",
+    "title": "Отток помесячных не превысит 6% в месяц"
+  },
+  {
+    "id": "demo.assumption.smb_monthly.a3",
+    "section": "seaf.company.business.assumptions",
+    "title": "Каннибализация годового пакета не выше 15%"
+  },
+  {
+    "id": "demo.assumption.smb_monthly.a4",
+    "section": "seaf.company.business.assumptions",
+    "title": "Не менее 70% подписок без менеджера"
+  },
+  {
+    "id": "demo.assumption.smb_monthly.a5",
+    "section": "seaf.company.business.assumptions",
+    "title": "Оферту можно дополнить без перезаключения договоров"
+  },
+  {
+    "id": "demo.assumption.smb_monthly.a6",
+    "section": "seaf.company.business.assumptions",
+    "title": "Качество выдачи не ниже 60% в пилоте"
+  },
+  {
+    "id": "demo.cap.self_checkout",
+    "section": "seaf.company.business.capabilities",
+    "title": "Самостоятельное оформление и оплата"
+  },
+  {
+    "id": "demo.change.crm_migration",
+    "section": "seaf.company.business.changes",
+    "title": "Миграция CRM"
+  },
+  {
+    "id": "demo.change.ranking_v5",
+    "section": "seaf.company.business.changes",
+    "title": "Новое ранжирование выдачи"
+  },
+  {
+    "id": "demo.change.smb_monthly",
+    "section": "seaf.company.business.changes",
+    "title": "Помесячная подписка для МСБ"
+  },
+  {
+    "id": "demo.client.smb",
+    "section": "seaf.company.ba.clients",
+    "title": "Малый бизнес с карточкой организации"
+  },
+  {
+    "id": "demo.client.users",
+    "section": "seaf.company.ba.clients",
+    "title": "Пользователи справочника и карты"
+  },
+  {
+    "id": "demo.goal.smb_regions",
+    "section": "seaf.company.change.goals",
+    "title": "Рост выручки от малого бизнеса в регионах"
+  },
+  {
+    "id": "demo.ka.smb_subscription",
+    "section": "seaf.company.artefacts",
+    "title": "КА помесячной подписки для МСБ"
+  },
+  {
+    "id": "demo.metric.annual_renewal_share",
+    "section": "seaf.company.business.metrics",
+    "title": "Доля годовых продлений"
+  },
+  {
+    "id": "demo.metric.churn_monthly",
+    "section": "seaf.company.business.metrics",
+    "title": "Отток в месяц"
+  },
+  {
+    "id": "demo.metric.conversion",
+    "section": "seaf.company.business.metrics",
+    "title": "Конверсия в оплату"
+  },
+  {
+    "id": "demo.metric.leads_per_payer",
+    "section": "seaf.company.business.metrics",
+    "title": "Обращения на платящую организацию"
+  },
+  {
+    "id": "demo.metric.revenue",
+    "section": "seaf.company.business.metrics",
+    "title": "Выручка МСБ"
+  },
+  {
+    "id": "demo.metric.search_quality",
+    "section": "seaf.company.business.metrics",
+    "title": "Качество выдачи"
+  },
+  {
+    "id": "demo.metric.self_checkout_share",
+    "section": "seaf.company.business.metrics",
+    "title": "Доля самооформлений"
+  },
+  {
+    "id": "demo.mlink.churn_churned",
+    "section": "seaf.company.business.metric_links",
+    "title": "Отток в месяц → ушедшие"
+  },
+  {
+    "id": "demo.mlink.churned_payers",
+    "section": "seaf.company.business.metric_links",
+    "title": "Ушедшие → плательщики за окно"
+  },
+  {
+    "id": "demo.mlink.conversion_new_payers",
+    "section": "seaf.company.business.metric_links",
+    "title": "Конверсия → новые платящие"
+  },
+  {
+    "id": "demo.mlink.entry_barrier_conversion",
+    "section": "seaf.company.business.metric_links",
+    "title": "Порог входа → конверсия"
+  },
+  {
+    "id": "demo.mlink.new_payers_payers",
+    "section": "seaf.company.business.metric_links",
+    "title": "Новые платящие → плательщики за окно"
+  },
+  {
+    "id": "demo.mlink.payers_revenue",
+    "section": "seaf.company.business.metric_links",
+    "title": "Плательщики за окно → выручка"
+  },
+  {
+    "id": "demo.mlink.self_checkout_conversion",
+    "section": "seaf.company.business.metric_links",
+    "title": "Самостоятельное оформление → конверсия"
+  },
+  {
+    "id": "demo.obl.ad_labeling",
+    "section": "seaf.company.business.obligations",
+    "title": "Маркировка рекламы"
+  },
+  {
+    "id": "demo.obl.annual_contracts",
+    "section": "seaf.company.business.obligations",
+    "title": "Условия действующих годовых договоров"
+  },
+  {
+    "id": "demo.obl.fair_search",
+    "section": "seaf.company.business.obligations",
+    "title": "Честная выдача"
+  },
+  {
+    "id": "demo.obl.offer_promo",
+    "section": "seaf.company.business.obligations",
+    "title": "Публичная оферта на продвижение"
+  },
+  {
+    "id": "demo.offer.promo_annual",
+    "section": "seaf.company.business.offers",
+    "title": "Годовой пакет продвижения"
+  },
+  {
+    "id": "demo.offer.promo_monthly",
+    "section": "seaf.company.business.offers",
+    "title": "Помесячная подписка на продвижение"
+  },
+  {
+    "id": "demo.option.smb_monthly.v0",
+    "section": "seaf.company.business.options",
+    "title": "Ничего не делать"
+  },
+  {
+    "id": "demo.option.smb_monthly.v1",
+    "section": "seaf.company.business.options",
+    "title": "Помесячная подписка с самостоятельным оформлением"
+  },
+  {
+    "id": "demo.pc.subscribe_in_cabinet",
+    "section": "seaf.company.business.product_capabilities",
+    "title": "Оформить и оплатить подписку на продвижение в личном кабинете"
+  },
+  {
+    "id": "demo.process.smb_sales",
+    "section": "seaf.company.ba.processes",
+    "title": "Продажа продвижения МСБ"
+  },
+  {
+    "id": "demo.review.smb_monthly.w6",
+    "section": "seaf.company.business.reviews",
+    "title": "Разбор W6 пилота помесячной подписки"
+  },
+  {
+    "id": "demo.role.architect",
+    "section": "seaf.company.business.roles",
+    "title": "Архитектор"
+  },
+  {
+    "id": "demo.role.finance",
+    "section": "seaf.company.business.roles",
+    "title": "Финансы"
+  },
+  {
+    "id": "demo.role.monetization_analyst",
+    "section": "seaf.company.business.roles",
+    "title": "Аналитик монетизации"
+  },
+  {
+    "id": "demo.role.offer_owner",
+    "section": "seaf.company.business.roles",
+    "title": "Владелец предложения"
+  },
+  {
+    "id": "demo.role.product_lawyer",
+    "section": "seaf.company.business.roles",
+    "title": "Юрист продукта"
+  },
+  {
+    "id": "demo.role.promo_product_owner",
+    "section": "seaf.company.business.roles",
+    "title": "Владелец продукта продвижения"
+  },
+  {
+    "id": "demo.role.search_analyst",
+    "section": "seaf.company.business.roles",
+    "title": "Аналитик поиска"
+  },
+  {
+    "id": "demo.role.search_product_owner",
+    "section": "seaf.company.business.roles",
+    "title": "Владелец продукта поиска"
+  },
+  {
+    "id": "demo.role.smb_director",
+    "section": "seaf.company.business.roles",
+    "title": "Директор по малому бизнесу"
+  },
+  {
+    "id": "demo.role.smb_researcher",
+    "section": "seaf.company.business.roles",
+    "title": "Исследователь МСБ"
+  },
+  {
+    "id": "demo.role.smb_sales_head",
+    "section": "seaf.company.business.roles",
+    "title": "Руководитель продаж МСБ"
+  },
+  {
+    "id": "demo.role.smb_sales_manager",
+    "section": "seaf.company.business.roles",
+    "title": "Менеджер по продажам МСБ"
+  },
+  {
+    "id": "demo.rule.subscription_cancel",
+    "section": "seaf.company.business.business_rules",
+    "title": "Отмена подписки"
+  },
+  {
+    "id": "demo.stage.choose",
+    "section": "seaf.company.business.value_stages",
+    "title": "Выбрал предложение"
+  },
+  {
+    "id": "demo.stage.pay",
+    "section": "seaf.company.business.value_stages",
+    "title": "Оплатил"
+  },
+  {
+    "id": "demo.target.smb_regions",
+    "section": "seaf.company.business.targets",
+    "title": "Выручка МСБ в регионах +25% к концу 2027Q4"
+  },
+  {
+    "id": "demo.ve.biz_platform",
+    "section": "seaf.company.business.value_exchanges",
+    "title": "Бизнес ↔ платформа"
+  },
+  {
+    "id": "demo.ve.user_platform",
+    "section": "seaf.company.business.value_exchanges",
+    "title": "Пользователь ↔ платформа"
+  }
+]

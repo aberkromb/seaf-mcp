@@ -1,0 +1,56 @@
+seaf.company.systems:
+  example.system.store:
+    title: Витрина
+    description: Обслуживает каталог товаров
+    class: Каналы обслуживания клиентов (фронтальные решения)
+    criticality_level: Business Critical
+    stakeholders:
+      - name: example.person.owner
+    integrations:
+      i001:
+        title: Запрос каталога
+        service: example.service.catalog
+  example.shared.catalog:
+    title: Система каталога
+    class: Продуктовая фабрика (основная деятельность)
+    criticality_level: Business Operational
+
+seaf.company.sys_components:
+  example.component.store:
+    title: Приложение витрины
+    realizes_system: example.system.store
+    type: Серверное приложение
+
+seaf.company.services:
+  example.service.catalog:
+    title: Чтение каталога
+    integration_type: API
+
+seaf.company.ba.products:
+  example.shared.catalog:
+    title: Каталог товаров
+    lifecycle_stage: Используется и развивается
+
+seaf.company.ba.processes:
+  example.process.publish:
+    title: Публикация каталога
+    produces:
+      - example.shared.catalog
+    uses_it_services:
+      - example.service.catalog
+
+seaf.company.change.goals:
+  example.goal.sales:
+    title: Увеличить продажи
+    type: Бизнес цель
+    horizon: 2028
+  example.goal.catalog:
+    title: Публиковать каталог быстрее
+    type: Бизнес цель
+    is_part_of: example.goal.sales
+    horizon: 2027
+
+seaf.company.people:
+  example.person.owner:
+    title: Владелец витрины
+    role: Владелец от бизнеса
