@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from seaf_mcp.config import Config
 from seaf_mcp.endpoint_catalog import load_catalog
+from seaf_mcp.seaf_tools import BUSINESS_PREFIX, SeafTools, lit
 from seaf_mcp.server import SeafMCPServer
 
 URL = os.environ.get("SEAF_BIZ_IT_URL")
@@ -65,6 +66,78 @@ async def test_business_section_catalog(server):
     assert change["part"] == "V. Изменение"
     assert change["description"]
     assert await server.seaf_tools.has_business_module() is True
+
+
+async def test_get_entity_version_selection_and_refs(server):
+    args = {"id": "demo.metric.revenue"}
+    latest = json.loads(await server._execute_tool("get_entity", args))
+    first = json.loads(await server._execute_tool("get_entity", {**args, "version": 1}))
+    full = json.loads(await server._execute_tool("get_entity", {**args, "version": "all"}))
+    full_by_number = {item["version"]: item for item in full["entity"].pop("versions")}
+    assert full.keys() == {"id", "section", "entity"}
+    assert latest["versions_available"] == first["versions_available"] == [1, 2]
+    assert latest["latest"] == first["latest"] == 2
+    for result, number in ((latest, 2), (first, 1)):
+        assert result["entity"] == full["entity"] and result["version_data"] == full_by_number[number]
+
+    response = json.loads(await server._execute_tool("get_entity", {"id": "demo.target.smb_regions"}))
+    assert response["version_refs"] == [{"field": "measured_by.metric_ref", "ref": args["id"], "version": 2,
+                                         "title": full["entity"]["title"], "exists": True}]
+
+    option = json.loads(await server._execute_tool("get_entity", {"id": "demo.option.smb_monthly.v1"}))
+    assert option["latest"] == 1 and len(option["version_data"]["delta"]) == 11
+    assert "versions" not in option["entity"]
+    assert option["version_refs"] and all(ref["exists"] for ref in option["version_refs"])
+
+
+async def test_version_lookup_is_section_aware_in_jsonata(server):
+    metrics, plans, source = (BUSINESS_PREFIX + name for name in ("metrics", "measurement_plans", "targets"))
+    shared, malformed, source_id = "example.shared", "example.malformed", "example.target"
+    model = {
+        metrics: {
+            shared: {"title": "Metric", "versions": [{"version": 1}]},
+            malformed: {"title": "Malformed", "versions": [[{"version": 2}], {"version": [2]}, {"version": "2"}]},
+        },
+        plans: {shared: {"title": "Plan", "versions": [{"version": 2}]}},
+        source: {source_id: {
+            "metric": {"metric_ref": shared, "version": 2},
+            "plan": {"plan_ref": shared, "version": 2},
+            "malformed": {"metric_ref": malformed, "version": 2},
+            "absent": {"metric_ref": "example.absent", "version": 2},
+        }},
+    }
+    def pair(key, target):
+        return {"properties": {key: {"$ref": f"#/$rels/{target}"}, "version": {"type": "integer"}}}
+
+    metric_pair = pair("metric_ref", f"{metrics}.metric")
+    fields = {field: metric_pair for field in ("metric", "malformed", "absent")}
+    fields["plan"] = pair("plan_ref", f"{plans}.plan")
+    schema = {"properties": {source: {"patternProperties": {".*": {"properties": fields}}}}}
+    queries = []
+
+    async def query_on_literal_model(query):
+        if query == "$manifestschema()":
+            return schema
+        queries.append(query)
+        # Use the real portal JSONata engine, without altering the demo model.
+        return await server.run_jsonata(f"{lit(model)}.({query})")
+
+    tools = SeafTools(query_on_literal_model)
+    row = await tools.get_entity({"id": source_id})
+    assert row["version_refs"] == [
+        {"field": field, "ref": ref, "version": 2, "title": title, "exists": exists}
+        for field, ref, title, exists in (
+            ("absent.metric_ref", "example.absent", None, False),
+            ("malformed.metric_ref", malformed, "Malformed", False),
+            ("metric.metric_ref", shared, "Metric", False),
+            ("plan.plan_ref", shared, "Plan", True),
+        )
+    ]
+    assert len(queries) == 2  # Entity read plus one combined target lookup.
+    missing, selected = await tools.get_entity({"id": shared, "version": 2})
+    assert set(missing) == {"error", "versions_available"} and missing["versions_available"] == [1]
+    assert selected["section"] == plans and selected["version_data"] == {"version": 2}
+    assert (await tools.get_entity({"id": malformed}))["versions_available"] == []
 
 
 async def test_revenue_relations_include_version(server):

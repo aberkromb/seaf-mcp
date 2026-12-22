@@ -1,5 +1,6 @@
-"""M03 against the public M01 fixtures and synthetic edge cases (no network)."""
+"""Business tools against the public M01 fixtures and synthetic edge cases (no network)."""
 
+import hashlib
 import json
 from collections import Counter
 from pathlib import Path
@@ -10,6 +11,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from seaf_mcp.config import Config
+from seaf_mcp.errors import PortalError
 from seaf_mcp.seaf_tools import BUSINESS_PREFIX, SeafTools, extract_relations
 
 pytestmark = pytest.mark.anyio
@@ -58,10 +60,18 @@ class Portal:
         self.targets = targets
         self.incoming = incoming
         self.lookup_ids = []
+        self.version_lookups = []
 
     async def __call__(self, query):
         if query == "$manifestschema()":
             return self.schema
+        if query.startswith("$version_ids:="):
+            ids = json.JSONDecoder().raw_decode(query.removeprefix("$version_ids:="))[0]
+            self.version_lookups.append(ids)
+            return [{"id": entity_id, "section": section, "title": row["entity"].get("title"),
+                     "versions": [v["version"] for v in row["entity"].get("versions", [])]}
+                    for section, keys in ids.items() for entity_id in keys
+                    for row in self.objects.get(entity_id, []) if row["section"] == section]
         if query.startswith("$ids:="):
             ids = json.loads(query.split("; ", 1)[0].removeprefix("$ids:="))
             self.lookup_ids.append(ids)
@@ -127,6 +137,134 @@ async def test_describe_section_exposes_versions_but_not_map_metadata(demo):
                 assert field["versioned"] is True
 
 
+async def test_get_entity_projects_option_and_preserves_full_response_with_all(demo):
+    tools = SeafTools(demo)
+    original, = demo.objects[OPTION]
+    entity = original["entity"]
+    selected = await tools.get_entity({"id": OPTION})
+    refs = selected.pop("version_refs")
+    assert selected == {**original, "entity": {k: v for k, v in entity.items() if k != "versions"},
+                        "versions_available": [1], "latest": 1, "version_data": entity["versions"][0]}
+    assert len(selected["version_data"]["delta"]) == 11
+    assert refs and len(demo.version_lookups) == 1
+    full = await tools.get_entity({"id": OPTION, "version": "all"})
+    assert full.pop("version_refs") == refs
+    assert full == original
+
+
+async def test_get_entity_selects_revenue_version(demo):
+    tools = SeafTools(demo)
+    entity = demo.objects[METRIC][0]["entity"]
+    for args, index in (({}, 1), ({"version": 1}, 0), ({"version": 1.0}, 0)):
+        assert await tools.get_entity({"id": METRIC, **args}) == {
+            "id": METRIC, "section": METRIC_SECTION, "versions_available": [1, 2], "latest": 2,
+            "entity": {k: v for k, v in entity.items() if k != "versions"},
+            "version_data": entity["versions"][index],
+        }
+    missing = await tools.get_entity({"id": METRIC, "version": 99})
+    assert set(missing) == {"error", "versions_available"} and missing["versions_available"] == [1, 2]
+    assert demo.version_lookups == []
+
+
+async def test_get_entity_picks_max_and_handles_sections_independently(demo):
+    metric, = demo.objects[METRIC]
+    metric["entity"]["versions"] = [{"version": n} for n in (3, 1, 2)]
+    custom = {"id": METRIC, "section": "seaf.company.example.metrics",
+              "entity": {"title": "Custom", "versions": [{"version": 42}]}}
+    demo.objects[METRIC].append(custom)
+    tools = SeafTools(demo)
+    default, other = await tools.get_entity({"id": METRIC})
+    assert default["version_data"] == {"version": 3} and default["latest"] == 3
+    assert default["versions_available"] == [1, 2, 3]
+    assert other == custom
+    for version in (1, 99, "all"):
+        selected, ignored = await tools.get_entity({"id": METRIC, "version": version})
+        assert ignored.pop("note") and ignored == custom
+        if version == 1:
+            assert selected["version_data"] == {"version": 1} and selected["latest"] == 3
+        elif version == 99:
+            assert "error" in selected and selected["versions_available"] == [1, 2, 3]
+        else:
+            assert selected == metric
+
+
+async def test_get_entity_enriches_non_versioned_target(demo):
+    original, = demo.objects[TARGET]
+    title = demo.objects[METRIC][0]["entity"]["title"]
+    result = await SeafTools(demo).get_entity({"id": TARGET})
+    assert result.pop("version_refs") == [{"field": MEASURED_BY, "ref": METRIC, "version": 2,
+                                           "title": title, "exists": True}]
+    assert result == original
+    assert demo.version_lookups == [{METRIC_SECTION: [METRIC]}]
+
+
+async def test_get_entity_survives_unavailable_version_targets(demo, caplog):
+    lookups = 0
+
+    async def portal(query):
+        nonlocal lookups
+        if query.startswith("$version_ids:="):
+            lookups += 1
+            if lookups == 1:
+                raise PortalError(status=503, message="target lookup unavailable")
+        return await demo(query)
+
+    tools = SeafTools(portal)
+    original, = demo.objects[TARGET]
+    assert await tools.get_entity({"id": TARGET}) == original
+    assert "target lookup unavailable" in caplog.text
+    recovered = await tools.get_entity({"id": TARGET})
+    assert lookups == 2 and recovered["version_refs"][0]["exists"] is True
+
+
+async def test_get_entity_accepts_integral_numbers_in_portal_data(demo):
+    metric = demo.objects[METRIC][0]["entity"]
+    metric["versions"][1]["version"] = 2.0
+    demo.objects[TARGET][0]["entity"]["measured_by"]["version"] = 2.0
+    tools = SeafTools(demo)
+    result = await tools.get_entity({"id": METRIC, "version": 2})
+    assert result["versions_available"] == [1, 2] and result["version_data"] == metric["versions"][1]
+    target = await tools.get_entity({"id": TARGET})
+    assert target["version_refs"] == [{"field": MEASURED_BY, "ref": METRIC, "version": 2,
+                                       "title": metric["title"], "exists": True}]
+
+
+async def test_get_entity_resolves_visible_pairs_in_one_section_aware_lookup(demo):
+    plan = "demo.plan.smb_monthly.p1"
+    absent, wrong_section = "demo.metric.absent", "demo.metric.wrong_section"
+    demo.objects[wrong_section] = [{"id": wrong_section, "section": "seaf.company.systems",
+                                    "entity": {"title": "Not a metric", "versions": [{"version": 2}]}}]
+    older = {"version": 1, "metrics": [{"metric_ref": METRIC, "version": 1}]}
+    newer = {"version": 2, "metrics": [{"metric_ref": METRIC, "version": 99},
+                                       {"metric_ref": absent, "version": 2},
+                                       {"metric_ref": wrong_section, "version": 2},
+                                       {"metric_ref": "demo.metric.incomplete"}],
+             "unschematized": {"metric_ref": "demo.metric.not_a_link", "version": 1}}
+    demo.objects[plan][0]["entity"]["versions"] = [older, newer]
+    # Another section with the same source ID also contains a schema-declared pair.
+    demo.objects[plan].append({**demo.objects[TARGET][0], "id": plan})
+    tools = SeafTools(demo)
+    title = demo.objects[METRIC][0]["entity"]["title"]
+
+    selected, same_id = await tools.get_entity({"id": plan})
+    expected = [{"field": "versions.metrics.metric_ref", "ref": ref, "version": n,
+                 "title": label, "exists": False}
+                for ref, n, label in [(METRIC, 99, title), (absent, 2, None), (wrong_section, 2, None)]]
+    assert selected["version_refs"] == expected
+    assert same_id["version_refs"] == [{"field": MEASURED_BY, "ref": METRIC, "version": 2,
+                                        "title": title, "exists": True}]
+    assert demo.version_lookups == [{METRIC_SECTION: sorted([METRIC, absent, wrong_section])}]
+
+    first, _ = await tools.get_entity({"id": plan, "version": 1})
+    from_older = {"field": "versions.metrics.metric_ref", "ref": METRIC, "version": 1,
+                  "title": title, "exists": True}
+    assert first["version_refs"] == [from_older]
+    assert demo.version_lookups[-1] == {METRIC_SECTION: [METRIC]}
+    full, _ = await tools.get_entity({"id": plan, "version": "all"})
+    assert full["version_refs"] == [from_older, *expected]
+    assert len(demo.version_lookups) == 3
+
+
 async def test_target_version_for_outgoing_and_incoming(demo):
     tools = SeafTools(demo)
     out = await tools.get_relations({"id": TARGET, "field": MEASURED_BY, "direction": "out"})
@@ -146,6 +284,9 @@ async def test_target_version_for_outgoing_and_incoming(demo):
 
 async def test_option_resolves_actual_target_sections_and_fits_budget(demo):
     data = await SeafTools(demo).get_relations({"id": OPTION})
+    # Golden over the full parsed M04 response (3ada8e2), not just selected fields.
+    text = json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2)
+    assert hashlib.sha256(text.encode()).hexdigest() == "d35f0de3a307a7d486ec26f125626df1b2b229bab8cc207a6d70b0aca4a9c0a5"
     assert data["incoming"]  # Substring prefilter fixtures were exercised too.
     expected_lookup = {row["id"]: (row["section"], row["title"]) for row in demo.targets}
     delta = demo.objects[OPTION][0]["entity"]["versions"][0]["delta"]

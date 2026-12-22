@@ -15,6 +15,7 @@ from importlib import resources
 from typing import Any, Awaitable, Callable, TypedDict
 
 from .describe_query import build_analyze_query
+from .errors import RestClientError
 from .jsonata_preflight import preflight
 from .metamodel_index import MetamodelIndex
 from .relation_paths import (MAX_ALLOWED_STEPS, MAX_STEPS, build_section_graph,
@@ -77,7 +78,14 @@ BUSINESS_SECTION_PARTS = {
 
 NON_LINK_DEFS = {"seaf.company.def.business.scope"}
 # seaf-metamodel/docs/business-module/registry.yaml → version_refs.
-VERSION_REF_KEYS = {"metric_ref", "option_ref", "plan_ref", "calc_ref"}
+VERSION_REF_TARGETS = {
+    "metric_ref": BUSINESS_PREFIX + "metrics",
+    "option_ref": BUSINESS_PREFIX + "options",
+    "plan_ref": BUSINESS_PREFIX + "measurement_plans",
+    "calc_ref": BUSINESS_PREFIX + "effect_calcs",
+}
+# The targets above are exactly the sections with entities[].versioned: true.
+VERSIONED_SECTIONS = frozenset(VERSION_REF_TARGETS.values())
 
 
 @lru_cache(maxsize=256)
@@ -217,7 +225,7 @@ def extract_relations(schema: dict) -> dict[str, list[Relation]]:
         if fragment is not None:
             walk(fragment, path, maps, fragment_seen, versioned, object_has_version, collection_root)
         for key, child in (node.get("properties") or {}).items():
-            walk(child, (*path, key), maps, seen, key in VERSION_REF_KEYS and object_has_version)
+            walk(child, (*path, key), maps, seen, key in VERSION_REF_TARGETS and object_has_version)
         for key in ("allOf", "anyOf", "oneOf", "if", "then", "else", "not"):
             walk(node.get(key), path, maps, seen, versioned, object_has_version, collection_root)
         walk(node.get("items"), path, maps, seen, versioned)
@@ -318,6 +326,45 @@ def outgoing_links(entity: dict, rels: list[Relation], section: str = "") -> lis
                             ref["target_row"] = parent["delta_id"]
         links.extend(occurrences.values())
     return links
+
+
+def _integer_version(value: Any) -> int | None:
+    # JSON Schema's integer type includes integral floats but not booleans.
+    if type(value) is int or (isinstance(value, float) and value.is_integer()):
+        return int(value)
+    return None
+
+
+def _has_version_pair(value: Any) -> bool:
+    """Cheap shape check before loading the schema, not a declaration of a link."""
+    if isinstance(value, dict):
+        if _integer_version(value.get("version")) is not None and any(
+            isinstance(value.get(key), str) and value[key] for key in VERSION_REF_TARGETS
+        ):
+            return True
+        return any(map(_has_version_pair, value.values()))
+    return isinstance(value, list) and any(map(_has_version_pair, value))
+
+
+def _version_pairs(entity: Any, rels: Iterable[Relation]) -> Iterator[tuple[str, str, str, int]]:
+    seen: set[tuple[str, _Location]] = set()
+    for rel in rels:
+        if not rel.get("versioned"):
+            continue
+        field = rel["field"]
+        path = field.split(".")
+        section = VERSION_REF_TARGETS.get(path[-1])
+        if section is None:
+            continue
+        maps = tuple(rel["map_segments"]) if "map_segments" in rel else None
+        for value, parent, _, _, location in _values_at(entity, path, maps):
+            if not isinstance(value, str) or not value or not parent or parent.get(path[-1]) != value:
+                continue
+            version = _integer_version(parent.get("version"))
+            occurrence = (field, location)
+            if version is not None and occurrence not in seen:
+                seen.add(occurrence)
+                yield field, section, value, version
 
 
 # --------------------------------------------------------------------------
@@ -455,15 +502,93 @@ class SeafTools:
             "sample_ids": data.get("samples") or [],
         }
 
-    async def get_entity(self, args: dict) -> Any:
-        q = (f'$id:={lit(args["id"])}; '
-             f'$keys($)[$substring($,0,{len(SECTION_PREFIX)})={lit(SECTION_PREFIX)}]'
-             '[$exists($lookup($lookup($$,$),$id))]'
-             '.{"section":$,"entity":$lookup($lookup($$,$),$id)}')
+    async def _read_full_entity(self, entity_id: str) -> dict | list[dict]:
+        q = (f'$id:={lit(entity_id)}; $root:=$; '
+             f'$keys($root)[$substring($,0,{len(SECTION_PREFIX)})={lit(SECTION_PREFIX)}]'
+             '[$exists($lookup($lookup($root,$),$id))]'
+             '.{"section":$,"entity":$lookup($lookup($root,$),$id)}')
         rows = _as_list(await self.run_query(q))
         if not rows:
-            return {"error": f"Entity '{args['id']}' not found. Use find_entities."}
-        return [{"id": args["id"], **row} for row in rows] if len(rows) > 1 else {"id": args["id"], **rows[0]}
+            return {"error": f"Entity '{entity_id}' not found. Use find_entities."}
+        return [{"id": entity_id, **row} for row in rows] if len(rows) > 1 else {"id": entity_id, **rows[0]}
+
+    async def get_entity(self, args: dict) -> Any:
+        requested = args.get("version")
+        version = "all" if requested == "all" else _integer_version(requested)
+        if "version" in args and version is None:
+            return {"error": "version must be an integer or 'all'."}
+
+        entity_id = args["id"]
+        found = await self._read_full_entity(entity_id)
+        if isinstance(found, dict) and "error" in found:
+            return found
+        rows = found if isinstance(found, list) else [found]
+        results = []
+        visible = []
+        for row in rows:
+            section = row["section"]
+            entity = row["entity"]
+            if section in VERSIONED_SECTIONS and version != "all":
+                entity = entity or {}
+                raw_versions = entity.get("versions")
+                by_number: dict[int, dict] = {}
+                if isinstance(raw_versions, list):
+                    for item in raw_versions:
+                        number = _integer_version(item.get("version")) if isinstance(item, dict) else None
+                        if number is not None:
+                            by_number.setdefault(number, item)
+                available = sorted(by_number)
+                if version is not None and version not in by_number:
+                    results.append({"error": f"Version {version} of '{entity_id}' not found in '{section}'.",
+                                    "versions_available": available})
+                    continue
+                latest = available[-1] if available else None
+                entity = {key: value for key, value in entity.items() if key != "versions"}
+                row = {**row, "entity": entity, "versions_available": available, "latest": latest}
+                if latest is not None:
+                    row["version_data"] = by_number[latest if version is None else version]
+                    # Walk the selected data at its original schema path, versions.*.
+                    entity = {**entity, "versions": [row["version_data"]]}
+            elif section not in VERSIONED_SECTIONS and version is not None:
+                row = {**row, "note": "version is ignored for this non-versioned section."}
+            results.append(row)
+            visible.append((row, entity))
+
+        if visible:
+            try:
+                await self._add_version_refs(visible)
+            except (RestClientError, json.JSONDecodeError) as exc:
+                # Enrichment is optional; do not discard a successful entity read.
+                logger.warning("Could not load get_entity version_refs: %s", exc)
+        return results if isinstance(found, list) else results[0]
+
+    async def _add_version_refs(self, visible: list[tuple[dict, Any]]) -> None:
+        # Ordinary reads must not depend on a separate schema request.
+        if self._relations is None and not any(_has_version_pair(entity) for _, entity in visible):
+            return
+        relmap = await self.relations()
+        pairs: list[tuple[dict, str, dict]] = []
+        ids_by_section: dict[str, set[str]] = {}
+        for row, entity in visible:
+            for field, section, ref, version in _version_pairs(entity, relmap.get(row["section"], [])):
+                pairs.append((row, section, {"field": field, "ref": ref, "version": version}))
+                ids_by_section.setdefault(section, set()).add(ref)
+        if not pairs:
+            return
+
+        # Lookup by (section, ID), projecting only titles and version numbers.
+        ids = {section: sorted(values) for section, values in sorted(ids_by_section.items())}
+        q = (f'$version_ids:={lit(ids)}; $root:=$; [$keys($version_ids).($s:=$; $o:=$lookup($root,$s); '
+             '$lookup($version_ids,$s)[$exists($lookup($o,$))].($v:=$lookup($o,$); '
+             '{"id":$, "section":$s, "title":$v.title, "versions": '
+             '$type($v.versions) = "array" ? [$filter($v.versions, function($item){'
+             '$type($item) = "object" and $type($lookup($item,"version")) = "number"}).version] : []}))]')
+        targets = {(target["section"], target["id"]): (target.get("title"), {
+            number for value in target["versions"] if (number := _integer_version(value)) is not None})
+            for target in _as_list(await self.run_query(q))}
+        for row, section, ref in pairs:
+            title, numbers = targets.get((section, ref["ref"]), (None, ()))
+            row.setdefault("version_refs", []).append({**ref, "title": title, "exists": ref["version"] in numbers})
 
     async def find_entities(self, args: dict) -> Any:
         text = args["text"]
@@ -495,7 +620,7 @@ class SeafTools:
         field_filter = args.get("field")
         limit = max(1, min(int(args.get("limit") or 20), 500))
         relmap = await self.relations()
-        found = await self.get_entity({"id": entity_id})
+        found = await self._read_full_entity(entity_id)
         if isinstance(found, dict) and "error" in found:
             return found
         rows = found if isinstance(found, list) else [found]
@@ -804,9 +929,18 @@ class SeafTools:
              "inputSchema": schema({"section": section_prop}, ["section"])},
             {"name": "get_entity", "title": "Объект по ID", "handler": self.get_entity,
              "description": "Когда вызывать: известен точный ID объекта (например example.app_system.hotel_booking). "
-                            "Возвращает раздел и все атрибуты объекта. ID неизвестен — сначала find_entities. "
-                            "Дальше: get_relations для связей объекта.",
-             "inputSchema": schema({"id": id_prop}, ["id"])},
+                            "Возвращает раздел и атрибуты объекта (массив, если ID в нескольких разделах). "
+                            "Для metrics, options, effect_calcs и measurement_plans: entity без versions, "
+                            "versions_available, latest (наибольший номер) и version_data для latest или "
+                            "указанного номера. Без версий latest=null и нет version_data; неизвестный номер даёт "
+                            "ошибку и versions_available. "
+                            "version='all' возвращает полный entity; в остальных разделах version игнорируется. "
+                            "При наличии версионных пар добавляет version_refs с названиями целей и exists. "
+                            "ID неизвестен — сначала find_entities. Дальше: get_relations для всех связей объекта.",
+             "inputSchema": schema({"id": id_prop, "version": {
+                 "anyOf": [{"type": "integer"}, {"type": "string", "enum": ["all"]}],
+                 "description": "Номер версии или 'all' для полного объекта; по умолчанию последняя версия.",
+             }}, ["id"])},
             {"name": "find_entities", "title": "Поиск объектов", "handler": self.find_entities,
              "description": "Когда вызывать: известно только примерное название объекта (система, сервис, "
                             "человек) — поиск по подстроке в ID/title/description всех разделов (или одного). "
