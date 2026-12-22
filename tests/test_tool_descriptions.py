@@ -75,3 +75,17 @@ async def test_schemas_unchanged():
     tools = await get_tools()
     for t in tools:
         assert t.inputSchema.get("additionalProperties") is False, t.name
+
+
+async def test_list_problems_describes_coverage_and_filtered_zero():
+    tools = {tool.name: tool for tool in await get_tools()}
+    t = tools["list_problems"]
+    for marker in ("coverage", "total: 0", "по фильтру", "правила могут быть отключены"):
+        assert marker in t.description
+    assert "get_seaf_core_api_core_storage_problems" in t.description
+    assert "get_seaf_core_api_core_storage_problems" in tools
+    assert t.inputSchema["required"] == []
+    args = t.inputSchema["properties"]
+    assert set(args) == {"group", "rule_id", "object_id", "mode", "include_empty", "limit"}
+    assert args["mode"]["enum"] == ["Пробел", "Условие допуска", "Нарушение"]
+    assert args["include_empty"]["default"] is False and args["limit"]["default"] == 50
