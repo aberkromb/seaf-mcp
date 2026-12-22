@@ -191,10 +191,10 @@ async def test_list_entities_server_side_filter(server):
 
 
 async def test_cookbook_expressions_run_on_portal(server):
-    """Every non-template cookbook entry must stay valid."""
+    """Non-template examples that do not require the optional business module."""
     from seaf_mcp.seaf_tools import load_cookbook
     for entry in load_cookbook():
-        if entry.get("template"):
+        if entry.get("template") or entry["group"] == "business":
             continue
         out = await server._execute_tool(
             "seaf_jsonata_query", {"query": entry["expression"]})

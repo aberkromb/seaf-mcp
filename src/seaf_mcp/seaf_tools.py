@@ -924,6 +924,16 @@ class SeafTools:
                             "[\"системы\", \"стейкхолдеры\"] или [\"seaf.company.people\"]",
                     "examples": []}
         found = search_cookbook(self._cookbook, queries, limit)
+        if any(entry["group"] == "business" for entry in found):
+            try:
+                has_business = await self.has_business_module()
+            except (RestClientError, ValueError) as exc:
+                # The cookbook is useful offline too; a failed read does not prove absence.
+                logger.warning("Could not determine business module availability for cookbook: %s", exc)
+            else:
+                if not has_business:
+                    generic = [entry for entry in self._cookbook if entry["group"] != "business"]
+                    found = search_cookbook(generic, queries, limit)
         if self._metamodel is not None and len(found) < limit:
             if self._metamodel.available:
                 yaml_hits = search_cookbook(self._metamodel.entries(), queries,

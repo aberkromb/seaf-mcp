@@ -105,5 +105,80 @@
     "sections": ["seaf.company.ba.products"],
     "expression": "( $sift($.\"seaf.company.ba.products\", function($v){$contains($lowercase($string($v.title)), \"отель\")}) ~> $keys() )",
     "explanation": "Тот же паттерн $sift + $keys, что и для систем; раздел продуктов — seaf.company.ba.products."
+  },
+  {
+    "id": "business.changes_with_chosen_option",
+    "question": "Каковы стадии изменений и какой вариант выбран?",
+    "group": "business",
+    "sections": ["seaf.company.business.changes", "seaf.company.business.options"],
+    "expression": "(\n  $changes := $.\"seaf.company.business.changes\";\n  $options := $.\"seaf.company.business.options\";\n  [$each($changes, function($change, $id){(\n    $decision := $change.decisions#$i^(>$seaf_company_fn_business_date_start(date), >$i)[0];\n    $chosen := $decision.chosen;\n    {\"id\": $id, \"title\": $change.title, \"lifecycle\": $change.lifecycle,\n     \"chosen\": $chosen, \"option_title\": $exists($chosen.option_ref) ? $lookup($options, $chosen.option_ref).title}\n  )})]\n)",
+    "explanation": "Стадия — lifecycle. Выбранную пару {option_ref, version} берём из последнего решения по нормализованной дате, при равных датах — из последнего в массиве. Если в этом решении нет chosen (или решений нет), выбор не зафиксирован."
+  },
+  {
+    "id": "business.options_for_change",
+    "question": "Какие варианты изменения рассмотрены, какого они вида и статуса?",
+    "group": "business",
+    "sections": ["seaf.company.business.options", "seaf.company.business.changes"],
+    "expression": "(\n  $change := \"demo.change.smb_monthly\";\n  [$each($.\"seaf.company.business.options\", function($option, $id){\n    $option.change_ref = $change ? {\"id\": $id, \"code\": $option.code, \"title\": $option.title,\n      \"kind\": $option.kind, \"status\": $option.status}\n  })]^(code, id)\n)",
+    "explanation": "Варианты ссылаются на изменение через change_ref; вид и статус относятся к варианту, а не к версии. Замените литерал $change на нужный ID.",
+    "template": true
+  },
+  {
+    "id": "business.latest_metric_versions",
+    "question": "Какая версия определения показателя последняя?",
+    "group": "business",
+    "sections": ["seaf.company.business.metrics"],
+    "expression": "(\n  [$each($.\"seaf.company.business.metrics\", function($metric, $id){(\n    $latest := $seaf_company_fn_business_latest_version($metric.versions);\n    {\"id\": $id, \"title\": $metric.title, \"version\": $latest.version, \"definition\": $latest.definition}\n  )})]\n)",
+    "explanation": "Функция latest_version выбирает наибольший номер version, не последний индекс массива. Это текущая версия определения, а не версия, на которую обязательно ссылаются планы или целевые значения."
+  },
+  {
+    "id": "business.target_metric_version",
+    "question": "Какую версию определения показателя использует целевое значение?",
+    "group": "business",
+    "sections": ["seaf.company.business.targets", "seaf.company.business.metrics"],
+    "expression": "(\n  $metrics := $.\"seaf.company.business.metrics\";\n  [$each($.\"seaf.company.business.targets\", function($target, $id){(\n    $pair := $target.measured_by;\n    $metric := $lookup($metrics, $pair.metric_ref);\n    $definition := $seaf_company_fn_business_find_version($metric.versions, $pair.version);\n    {\"id\": $id, \"title\": $target.title, \"measured_by\": $pair,\n     \"metric_title\": $metric.title, \"definition\": $definition.definition}\n  )})]\n)",
+    "explanation": "JOIN по паре: metric_ref выбирает объект, version выбирает элемент versions[]. Не подставляйте последнюю версию, если нужной нет."
+  },
+  {
+    "id": "business.unknown_facts",
+    "question": "Какие факты отмечены «Неизвестно» и кто их выясняет?",
+    "group": "business",
+    "sections": [],
+    "expression": "(\n  $manifest := $;\n  $prefix := \"seaf.company.business.\";\n  $unknown_objects := $keys($manifest)[$substring($, 0, $length($prefix)) = $prefix].(\n    $section := $;\n    $entries := $lookup($manifest, $section);\n    $keys($entries).(\n      $id := $;\n      $obj := $lookup($entries, $id);\n      $obj.fact_status = \"Неизвестно\" ? {\"section\": $section, \"id\": $id, \"title\": $obj.title,\n        \"investigator\": $obj.investigator ?? null}\n    )\n  );\n  $section := \"seaf.company.business.options\";\n  $options := $lookup($manifest, $section);\n  $unknown_costs := $keys($options).(\n    $id := $;\n    $option := $lookup($options, $id);\n    $option.versions.(\n      $version := version;\n      costs#$i[fact_status = \"Неизвестно\"].{\n        \"section\": $section, \"id\": $id, \"title\": $option.title, \"version\": $version,\n        \"cost_index\": $i, \"cost\": estimate.note ?? kind, \"investigator\": investigator ?? null\n      }\n    )\n  );\n  [$unknown_objects, $unknown_costs]\n)",
+    "explanation": "Проверяет верхнеуровневый fact_status во всех бизнес-разделах и строки costs[] всех версий вариантов. cost_index — индекс строки с нуля; null в investigator показывает, что выясняющий не указан."
+  },
+  {
+    "id": "business.delta_by_change_type",
+    "question": "Какие строки дельты версии варианта имеют заданный тип изменения?",
+    "group": "business",
+    "sections": ["seaf.company.business.options"],
+    "expression": "(\n  $option := $lookup($.\"seaf.company.business.options\", \"demo.option.smb_monthly.v1\");\n  $version := $seaf_company_fn_business_find_version($option.versions, 1);\n  $type := \"Дорабатывается\";\n  [$version.delta[change_type = $type].{\"id\": id, \"change_type\": change_type,\n    \"role\": role, \"object_ref\": object_ref, \"object_draft\": object_draft}]\n)",
+    "explanation": "Замените ID варианта, номер версии и литерал $type. Фильтр — по change_type строки, не по виду варианта или роли строки. «Создается» в словаре пишется без «ё».",
+    "template": true
+  },
+  {
+    "id": "business.windows_without_review",
+    "question": "У каких окон планов наступил срок разбора, но разбора нет?",
+    "group": "business",
+    "sections": ["seaf.company.business.measurement_plans", "seaf.company.business.reviews"],
+    "expression": "(\n  $today := $seaf_company_fn_business_today($parsesource({\"source\": \"seaf.ds.configs\"}));\n  $reviews := $.\"seaf.company.business.reviews\".*;\n  $plans := $.\"seaf.company.business.measurement_plans\";\n  [$keys($plans).(\n    $plan := $;\n    $lookup($plans, $plan).versions.(\n      $version := version;\n      $closed := $reviews[by_plan.plan_ref = $plan and by_plan.version = $version].window;\n      windows[$seaf_company_fn_business_date_end(review_due) <= $today][$not(id in $closed)].{\n        \"plan_ref\": $plan, \"version\": $version, \"window\": id, \"review_due\": review_due\n      }\n    )\n  )]\n)",
+    "explanation": "Берём дату правил из seaf.ds.configs, без конфига today вернёт текущую дату. Сроки нормализуем до конца периода, включая сроки на сегодня. Разбор ищем по тройке план, версия, окно. Запуск варианта не проверяем: нарушения R-10 смотрите в list_problems. Пустой ответ означает «просроченных разборов нет»; нет и открытых окон со сроком на сегодня."
+  },
+  {
+    "id": "business.links_by_object",
+    "question": "Какие у объекта связи с бизнес-моделью?",
+    "group": "business",
+    "sections": ["seaf.company.business.product_capabilities"],
+    "expression": "(\n  $id := \"demo.app_system.billing\";\n  $links := $parsesource({\"source\": \"seaf.company.ds.business.links_by_object\"});\n  [$lookup($links, $id)]\n)",
+    "explanation": "Замените литерал $id на ID нужного объекта. Датасет возвращает прямые и обратные связи, у которых другая сторона — объект бизнес-модуля. link_title — подпись связи, link_attr — путь поля.",
+    "template": true
+  },
+  {
+    "id": "business.owners_of_patched_sections",
+    "question": "Кто владельцы целей, клиентов, продуктов, каналов и процессов?",
+    "group": "business",
+    "sections": ["seaf.company.business.roles"],
+    "expression": "(\n  $manifest := $;\n  $objects := $parsesource({\"source\": \"seaf.ds.objects\"});\n  $sections := [\"seaf.company.change.goals\", \"seaf.company.ba.clients\", \"seaf.company.ba.products\",\n    \"seaf.company.ba.channels\", \"seaf.company.ba.processes\"];\n  [$sections.(\n    $section := $;\n    $each($lookup($manifest, $section) ?? {}, function($obj, $id){\n      $exists($obj.owner) ? {\"section\": $section, \"id\": $id, \"title\": $obj.title, \"owner\": $obj.owner,\n        \"owner_title\": $seaf_company_fn_business_owner_info($obj.owner, $objects).title}\n    })\n  )]\n)",
+    "explanation": "Модуль добавляет необязательный owner в пять разделов; показаны записи с заполненным владельцем. owner_info разрешает название роли или человека, при отсутствии объекта оставляет ID."
   }
 ]

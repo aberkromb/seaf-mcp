@@ -13,11 +13,32 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from seaf_mcp.config import Config
 from seaf_mcp.endpoint_catalog import load_catalog
-from seaf_mcp.seaf_tools import BUSINESS_PREFIX, SeafTools, lit
+from seaf_mcp.response_formatter import EMPTY_ARRAY
+from seaf_mcp.seaf_tools import BUSINESS_PREFIX, SeafTools, lit, load_cookbook
 from seaf_mcp.server import SeafMCPServer
 
 URL = os.environ.get("SEAF_BIZ_IT_URL")
 pytestmark = [pytest.mark.anyio, pytest.mark.skipif(not URL, reason="SEAF_BIZ_IT_URL not set")]
+
+
+BUSINESS_EXAMPLES = [entry for entry in load_cookbook() if entry["group"] == "business"]
+WINDOWS_EXAMPLE = "business.windows_without_review"
+# One public demo sample per nonempty result, including the template entries.
+COOKBOOK_SAMPLES = {
+    "business.changes_with_chosen_option": {"id": "demo.change.smb_monthly", "lifecycle": "Наблюдение",
+                                            "chosen": {"option_ref": "demo.option.smb_monthly.v1", "version": 1}},
+    "business.options_for_change": {"id": "demo.option.smb_monthly.v1", "kind": "С ИТ", "status": "Выбран"},
+    "business.latest_metric_versions": {"id": "demo.metric.revenue", "version": 2},
+    "business.target_metric_version": {"id": "demo.target.smb_regions",
+                                        "measured_by": {"metric_ref": "demo.metric.revenue", "version": 2},
+                                        "definition": "Платежи организаций сегмента smb за продвижение, без НДС"},
+    "business.unknown_facts": {"id": "demo.mlink.entry_barrier_conversion", "investigator": "demo.role.smb_researcher"},
+    "business.delta_by_change_type": {"id": "d04", "change_type": "Дорабатывается"},
+    "business.links_by_object": {"__id__": "demo.app_system.billing", "linked_id": "demo.pc.subscribe_in_cabinet",
+                                 "link_dir": "reverse"},
+    "business.owners_of_patched_sections": {"id": "demo.goal.smb_regions", "owner": "demo.role.smb_director",
+                                            "owner_title": "Директор по малому бизнесу"},
+}
 
 
 @pytest.fixture
@@ -56,6 +77,117 @@ async def test_direct_jsonata_accepts_params(server):
     )
     assert response.is_success()
     assert response.body == "ok"
+
+
+async def _cookbook_response(server, query):
+    text = await server._execute_tool("seaf_jsonata_query", {"query": query})
+    headers, separator, body = text.partition("\nResponse:\n")
+    assert separator and headers.endswith("\nStatus:\n200\n"), text
+    return body
+
+
+@pytest.mark.parametrize("entry", BUSINESS_EXAMPLES, ids=lambda entry: entry["id"])
+async def test_business_cookbook_on_demo(server, entry):
+    # Demo literals in template entries are valid on this pinned stand too.
+    body = await _cookbook_response(server, entry["expression"])
+    if entry["id"] == WINDOWS_EXAMPLE:
+        assert body == EMPTY_ARRAY
+    else:
+        rows = json.loads(body)
+        assert isinstance(rows, list) and rows and all(isinstance(row, dict) for row in rows), body
+        if entry["id"] in COOKBOOK_SAMPLES:
+            assert any(_matches_sample(row, COOKBOOK_SAMPLES[entry["id"]]) for row in rows), rows
+
+
+def _business_expression(example_id):
+    return next(entry["expression"] for entry in BUSINESS_EXAMPLES if entry["id"] == example_id)
+
+
+@pytest.fixture
+def windows_query():
+    return _business_expression(WINDOWS_EXAMPLE)
+
+
+async def test_windows_query_uses_demo_date_and_finds_due_windows(server, windows_query):
+    # Probe the actual date binding and due filter, not independently rewritten queries.
+    date_binding = windows_query.split(";", 1)[0]
+    assert await _cookbook_response(server, date_binding + "; $today)") == "2027.07.01"
+
+    no_review_filter = "[$not(id in $closed)]"
+    assert windows_query.count(no_review_filter) == 1
+    rows = json.loads(await _cookbook_response(server, windows_query.replace(no_review_filter, "")))
+    assert sorted(row["window"] for row in rows) == ["W3", "W6"]
+
+
+async def test_windows_query_matches_reviews_by_plan_version_and_window(server, windows_query):
+    # W3 in a different version or plan is still open, as is W6 in the same version.
+    w3 = {"id": "W3", "review_due": "2027Q1"}
+    w6 = {"id": "W6", "review_due": "2027Q2"}
+    due_today = {"id": "W7", "review_due": "2027.07.01"}
+    model = {
+        BUSINESS_PREFIX + "measurement_plans": {
+            "example.plan.first": {"versions": [{"version": 1, "windows": [w3, w6, due_today]},
+                                               {"version": 2, "windows": [w3]}]},
+            "example.plan.second": {"versions": [{"version": 1, "windows": [w3]}]},
+        },
+        BUSINESS_PREFIX + "reviews": {
+            "example.review.first": {"by_plan": {"plan_ref": "example.plan.first", "version": 1}, "window": "W3"},
+        },
+    }
+    rows = json.loads(await _cookbook_response(server, f"({lit(model)}.{windows_query})"))
+    assert sorted((row["plan_ref"], row["version"], row["window"]) for row in rows) == [
+        ("example.plan.first", 1, "W6"), ("example.plan.first", 1, "W7"),
+        ("example.plan.first", 2, "W3"), ("example.plan.second", 1, "W3"),
+    ]
+
+
+async def test_unknown_facts_query_keeps_a_single_fact_with_missing_investigator(server):
+    query = _business_expression("business.unknown_facts")
+    section = BUSINESS_PREFIX + "metrics"
+    object_id = "example.metric.first"
+    model = {section: {object_id: {"title": "Показатель", "fact_status": "Неизвестно"}}}
+    body = await _cookbook_response(server, f"({lit(model)}.{query})")
+    assert json.loads(body) == [{"section": section, "id": object_id, "title": "Показатель", "investigator": None}]
+
+
+async def test_unknown_costs_query_keeps_rows_and_version(server):
+    query = _business_expression("business.unknown_facts")
+    section, object_id = BUSINESS_PREFIX + "options", "example.option.first"
+    missing = {"kind": "Владение", "fact_status": "Неизвестно"}
+    known = {"kind": "Владение", "fact_status": "Подтверждено"}
+    pending = {"kind": "Реализация", "fact_status": "Неизвестно", "investigator": "example.role.first"}
+    model = {section: {object_id: {"title": "Вариант", "versions": [
+        {"version": 1, "costs": [known, missing]}, {"version": 2, "costs": [missing, pending]},
+    ]}}}
+    rows = json.loads(await _cookbook_response(server, f"({lit(model)}.{query})"))
+    assert [(row["version"], row["cost_index"], row["investigator"]) for row in rows] == [
+        (1, 1, None), (2, 0, None), (2, 1, "example.role.first"),
+    ]
+
+
+async def test_metric_examples_use_version_numbers_not_positions(server):
+    metric_id = "example.metric.first"
+    model = {
+        BUSINESS_PREFIX + "metrics": {metric_id: {"versions": [
+            {"version": 3, "definition": "Последняя"}, {"version": 1, "definition": "Исходная"},
+        ]}},
+        BUSINESS_PREFIX + "targets": {"example.target.first": {"measured_by": {"metric_ref": metric_id, "version": 1}}},
+    }
+    for example_id, definition in (("business.latest_metric_versions", "Последняя"),
+                                   ("business.target_metric_version", "Исходная")):
+        query = _business_expression(example_id)
+        row, = json.loads(await _cookbook_response(server, f"({lit(model)}.{query})"))
+        assert row["definition"] == definition
+
+
+async def test_chosen_option_uses_latest_decision_by_date_then_order(server):
+    query = _business_expression("business.changes_with_chosen_option")
+    option_id = "example.option.first"
+    decisions = [{"date": date, "chosen": {"option_ref": option_id, "version": number}}
+                 for number, date in enumerate(("2027Q1", "2027.01.01", "2026.12.31"), start=1)]
+    model = {BUSINESS_PREFIX + "changes": {"example.change.first": {"decisions": decisions}}}
+    row, = json.loads(await _cookbook_response(server, f"({lit(model)}.{query})"))
+    assert row["chosen"] == {"option_ref": option_id, "version": 2}
 
 
 async def test_business_section_catalog(server):
