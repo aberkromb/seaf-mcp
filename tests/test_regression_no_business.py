@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from seaf_mcp.config import Config
 from seaf_mcp.endpoint_catalog import load_catalog
+from seaf_mcp.seaf_tools import SeafTools
 from seaf_mcp.server import SeafMCPServer
 
 URL = os.environ.get("SEAF_NOBIZ_IT_URL")
@@ -26,7 +27,19 @@ ALLOWED_DIFFERENCES: set[tuple[str, tuple[str | int | None, ...]]] = {
     ("describe_section", ("module",)),
     ("inspect_sections", ("sections", None, "title")),
     ("inspect_sections", ("sections", None, "module")),
+    # M03: additive annotations; keep comparing counts, titles and field names.
+    ("describe_section", ("outgoing_relation_fields", None, "versioned")),
+    ("describe_section", ("incoming_relation_fields", None, "versioned")),
+    ("inspect_sections", ("sections", None, "outgoing_relation_fields", None, "versioned")),
+    ("inspect_sections", ("sections", None, "incoming_relation_fields", None, "versioned")),
+    ("get_relations", ("outgoing", None, "items", None, "refs")),
+    ("get_relations", ("outgoing", None, "items", None, "ambiguous")),
+    ("get_relations", ("incoming", None, "items", None, "refs")),
+    ("get_relations", ("incoming", None, "target_section")),
 }
+# M03 also permits section-aware grouping/filtering of links, exercised below.
+# Do not exempt whole groups or outgoing target_section from the baseline;
+# the added incoming target_section for the duplicated ID is checked explicitly.
 MISSING = object()
 
 
@@ -73,5 +86,66 @@ async def test_tool_response_without_business(row, control_server):
     try:
         actual = json.loads(await server._execute_tool(row["tool"], row["arguments"]))
         assert_response(row["tool"], row["response"], actual)
+        if row["tool"] == "get_relations" and row["arguments"]["id"] == "example.shared.catalog":
+            group, = actual["incoming"]
+            assert group["target_section"] == "seaf.company.ba.products"
     finally:
         await server.cleanup()
+
+
+@pytest.mark.anyio
+async def test_core_only_multitarget_sections_and_incoming_filter():
+    """M03's section-resolution exception also applies without the business module."""
+    systems, people, services = ("seaf.company." + name for name in ("systems", "people", "services"))
+    source = "seaf.company.sys_components"
+    service_ref = {"$ref": f"#/$rels/{services}.service"}
+    person_ref = {"$ref": f"#/$rels/{people}.person"}
+    system_ref = {"$ref": f"#/$rels/{systems}.system"}
+    schema = {"properties": {source: {"patternProperties": {".*": {"properties": {
+        "mixed": {"items": {"anyOf": [service_ref, person_ref]}},
+        "wrong": {"anyOf": [person_ref, system_ref]},
+        "single": service_ref,
+    }}}}}}
+    shared, outside, missing, one = ("example." + name for name in ("shared", "outside", "missing", "one"))
+    component_id = "example.component"
+    component = {"title": "Component", "mixed": [shared, outside, missing, one],
+                 "wrong": one, "single": missing}
+    targets = [
+        {"id": shared, "section": services, "title": "Shared service"},
+        {"id": shared, "section": people, "title": "Shared person"},
+        {"id": outside, "section": systems, "title": "Outside the allowed sections"},
+        {"id": one, "section": services, "title": "Only in services"},
+    ]
+    lookups = []
+
+    async def run_query(q):
+        if q == "$manifestschema()":
+            return schema
+        if q.startswith("$ids:="):
+            lookups.append(json.JSONDecoder().raw_decode(q.removeprefix("$ids:="))[0])
+            return targets
+        if "$merge" in q:
+            return {source: [{"id": component_id, "v": component}]}
+        if q.startswith(f'$id:="{component_id}";'):
+            return {"section": source, "entity": component}
+        if q.startswith(f'$id:="{one}";'):
+            return {"section": services, "entity": {"title": "Only in services"}}
+        raise AssertionError(q)
+
+    tools = SeafTools(run_query)
+    outgoing = (await tools.get_relations({"id": component_id, "direction": "out"}))["outgoing"]
+    mixed = {g["target_section"]: g for g in outgoing if g["field"] == "mixed"}
+    assert set(mixed) == {None, people, services}
+    assert mixed[None]["count"] == 2
+    assert mixed[None]["items"] == [{"id": outside, "title": None}, {"id": missing, "title": None}]
+    assert mixed[people]["items"] == [{"id": shared, "title": "Shared person", "ambiguous": True}]
+    assert mixed[services]["items"] == [{"id": shared, "title": "Shared service", "ambiguous": True},
+                                        {"id": one, "title": "Only in services"}]
+    single, = [g for g in outgoing if g["field"] == "single"]
+    assert single["target_section"] == services and single["items"] == [{"id": missing, "title": None}]
+    assert lookups == [sorted({shared, outside, missing, one})]
+
+    incoming = (await tools.get_relations({"id": one, "direction": "in"}))["incoming"]
+    assert incoming == [{"field": "mixed", "section": source, "count": 1,
+                          "items": [{"id": component_id, "title": "Component"}]}]
+    assert len(lookups) == 1
