@@ -20,7 +20,7 @@ docker build -t seaf-mcp:latest .
 | `describe_section` | Атрибуты раздела (с частотой), поля-связи (исходящие/входящие), примеры ID |
 | `inspect_sections` | 1-5 разделов за вызов: структура + до 3 образцов на раздел (образцы ограничены) |
 | `find_entities` | Поиск по подстроке в ID/title/description |
-| `get_entity` | Объект по ID |
+| `get_entity` | Объект по ID. В версионных разделах по умолчанию возвращает последнюю версию в `version_data`; `version` — номер версии или `"all"` для полного `entity.versions` |
 | `get_relations` | Связи объекта: outgoing и incoming, сгруппированные по полю |
 | `metamodel_guide` | Справочник метамодели (также MCP-ресурс `seaf://metamodel-guide`) |
 | `get_dataset` | Именованный датасет `seaf.company.ds.*` целиком (например `seaf.company.ds.people`) |
@@ -28,9 +28,18 @@ docker build -t seaf-mcp:latest .
 | `describe_query_result` | Описание результата JSONata-запроса: тип, count, поля с покрытием по выборке 100, до 3 примеров |
 | `seaf_jsonata_query` | Произвольный JSONata (POST) |
 | `find_jsonata_examples` | Проверенные примеры JSONata: keyword-поиск по вопросу/группе/разделам |
-| `find_relation_paths` | Многошаговые пути связей между разделами (BFS по карте `$rels`, до 10 маршрутов ≤5 шагов) |
+| `find_relation_paths` | Маршруты по схеме между разделами для составления JOIN (до 10). `max_steps`: 1–8, по умолчанию 5; `all_lengths: true` ищет не только кратчайшие пути; `via_sections` ограничивает промежуточные разделы. С бизнес-модулем `include_generic: true` возвращает в поиск хаб-поля, по умолчанию исключённые |
+| `list_problems` | Проблемы валидации с фильтрами `group`, `rule_id`, `object_id`, `mode` и расшифровкой бизнес-правил; работает и без бизнес-модуля. `total: 0` означает отсутствие находок по фильтрам, а не подтверждение, что все правила выполнены |
+| `answer_business_question` | Готовые ответы по бизнес-модулю: вопросы 1–13 по `change`, вопрос 14 по `system` и `date`. `question: "all"` требует `change` и включает 14 только с `system` и `date` |
 
-Плюс raw: `get_health`, `get_seaf_core_api_core_storage_problems`, `get_seaf_core_api_core_storage_versions`. Остальные endpoints каталога помечены `"hidden": true`.
+**Служебные (raw):**
+| Tool | Назначение |
+|---|---|
+| `get_health` | Доступность портала |
+| `get_seaf_core_api_core_storage_problems` | Сырой список проблем валидации портала |
+| `get_seaf_core_api_core_storage_versions` | Версия ядра и хэш архитектуры |
+
+Остальные endpoints каталога помечены `"hidden": true`.
 
 **Какой tool выбрать (пересекающиеся пары):**
 - `describe_section` — один раздел без образцов; `inspect_sections` — 1-5 разделов с образцами (перед запросом со связями).
@@ -45,6 +54,10 @@ docker build -t seaf-mcp:latest .
 Cookbook проверенных запросов — `src/seaf_mcp/data/jsonata_cookbook.json` (интеграционный тест выполняет
 каждую нешаблонную запись на портале, так что примеры не устаревают); пополняется по JSONL-журналу
 (`SEAF_JSONATA_LOG_FILE` + `SEAF_JSONATA_LOG_INCLUDE_QUERY=true`).
+При настроенном `SEAF_METAMODEL_PATH` поиск дополняется примерами из YAML метамодели:
+каталоги `__dev__` и `validations/fixtures/` не индексируются, а выражения из
+`seaf-company-business` ограничены 5 000 символами вместо общего лимита в 10 000.
+Примеры бизнес-вопросов и JOIN — в [USAGE.md](USAGE.md).
 
 ### Исключенные endpoints
 - **PUT/DELETE/PATCH** и **POST без `readOnly=true`** — записывающие операции
@@ -68,7 +81,7 @@ Status:
 Response:
 {
   "archHash": "...",
-  "coreVersion": "2026.31.0",
+  "coreVersion": "2026.36.0",
   "enableChecker": true
 }
 ```
@@ -126,14 +139,18 @@ seaf-mcp/
 └── Dockerfile
 ```
 
-## Особенности SEAF API (проверено на 2026.31.0)
-- `GET .../jsonata/:query` с произвольным выражением → **403 Access denied**; используйте `seaf_jsonata_query` (POST).
+## Особенности SEAF API (проверено на ArchTool 2026.36.0)
+- Для произвольных выражений используйте `seaf_jsonata_query` (POST), а не `GET .../jsonata/:query`: на некоторых развёртываниях GET с выражением возвращает `403 Access denied`.
 - Запрос без внешних скобок SEAF трактует как ID предопределённого запроса (`Cannot read properties of undefined`). `seaf_jsonata_query` оборачивает выражение в `(...)` автоматически (поле каталога `jsonataParams`).
-- POST не поддерживает `params` — подставляйте значения прямо в выражение.
-- Весь манифест (`$`) ≈ 4 MB — будет обрезан по `MAX_RESPONSE_CHARS`.
+- Прямой POST `/seaf-core/api/core/storage/jsonata` принимает `params`: например, `{"query":"($params.x)","params":{"x":"ok"}}` вернёт `"ok"`. MCP-tool `seaf_jsonata_query` принимает только `query`; значения для него подставляйте как JSON-литералы.
+- В JSONata по манифесту можно читать именованные датасеты через `$parsesource({"source": "seaf.ds.objects"})`.
+- Прогрев демо-портала с бизнес-модулем занимает около 9 минут; дождитесь готовности по [инструкции стенда](tests/fixtures/business/README.md).
+- Весь манифест (`$`) может занимать несколько МБ — запрашивайте только нужные поля.
 - Датасеты (`get_dataset`): POST `release-data-profile`, только `seaf.company.ds.*` (служебные `seaf.ds.*` — десятки МБ). Неизвестный ID → HTTP 200 с `null`.
 
 Интеграционные тесты:
+- [стенд с бизнес-модулем](tests/fixtures/business/README.md): `SEAF_BIZ_IT_URL=http://127.0.0.1:18090 .venv/bin/pytest tests/test_integration_business.py`
+- [контрольный стенд без модуля](tests/fixtures/nobiz/README.md): `SEAF_NOBIZ_IT_URL=http://127.0.0.1:18091 .venv/bin/pytest tests/test_regression_no_business.py`
 - локальный портал (example manifest): `SEAF_IT_URL=http://localhost:8080 .venv/bin/pytest tests/test_integration_portal.py`
 - любой развёрнутый портал: `SEAF_CORP_IT_URL=https://seaf-portal.example.com .venv/bin/pytest tests/test_integration_corp.py`
 

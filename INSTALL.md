@@ -25,7 +25,7 @@ API_BASE_URL=https://seaf-portal.example.com
 
 Нюансы:
 - `/health` через ingress не открыт (404) — health-check MCP по умолчанию ходит в `/seaf-core/api/core/storage/versions`, так что это не мешает.
-- GET `.../jsonata/:query` принимает только UUID предопределённого запроса (free-form → 403); произвольные запросы — через tool `seaf_jsonata_query` (POST).
+- Для произвольной JSONata используйте `seaf_jsonata_query` (POST): на некоторых развёртываниях GET `.../jsonata/:query` с выражением отклоняется с 403.
 
 ### B. Локальный портал со своим репозиторием архитектуры
 ```bash
@@ -44,6 +44,16 @@ docker run -d --name seaf-example -p 8080:3030 \
 - После правок YAML: `curl -X PUT localhost:8080/core/storage/reload`.
 - Остановка/запуск: `docker stop seaf-example` / `docker start seaf-example` (повторный прогрев).
 - Для MCP используйте `API_BASE_URL=http://host.docker.internal:8080` — внутри контейнера `localhost` указывает на сам контейнер.
+
+### C. Демо-стенд с бизнес-модулем
+Для бизнес-сценариев из [USAGE.md](USAGE.md) (примеры 9–11) и интеграционных тестов следуйте
+[инструкции запуска стенда ArchTool 2026.36.0](tests/fixtures/business/README.md).
+Она закрепляет образ и ревизию метамодели, объясняет проверку готовности после
+примерно 9 минут прогрева и запуск тестов с `SEAF_BIZ_IT_URL`. Для локального
+MCP используйте `API_BASE_URL=http://127.0.0.1:18090`, а для MCP в Docker —
+`http://host.docker.internal:18090`, если Docker может обратиться к порту хоста.
+Для регрессии есть [контрольный стенд без бизнес-модуля](tests/fixtures/nobiz/README.md)
+и `SEAF_NOBIZ_IT_URL`.
 
 ## 4. Подключение MCP-клиента
 
@@ -170,14 +180,16 @@ JSONL-журнал пишется внутрь контейнера: чтобы 
 | `list_sections` | Разделы модели с количеством объектов |
 | `describe_section` | Атрибуты и поля-связи раздела |
 | `find_entities` | Поиск по подстроке в ID/title/description |
-| `get_entity` | Объект по ID |
+| `get_entity` | Объект по ID; для версионных разделов можно выбрать `version` или запросить `"all"` |
 | `list_entities` | Объекты раздела с фильтрами (eq/ne/contains/missing/exists) |
 | `get_relations` | Связи в обе стороны; для крупных объектов — `direction`, `field`, `limit` |
 | `metamodel_guide` | Справочник метамодели (также ресурс `seaf://metamodel-guide`) |
 | `find_jsonata_examples` | Проверенные примеры JSONata (cookbook) |
 | `find_relation_paths` | Многошаговые пути связей между разделами (для составления JOIN) |
 | `seaf_jsonata_query` | Произвольный JSONata |
-| `get_health`, problems, versions | Служебные |
+| `list_problems` | Отчёт о проблемах валидации, в том числе без бизнес-модуля |
+| `answer_business_question` | Вопросы об изменении и трасса системы к цели на дату (нужен бизнес-модуль) |
+| `get_health`, `get_seaf_core_api_core_storage_problems`, `get_seaf_core_api_core_storage_versions` | Служебные |
 
 Примеры вопросов: «Из каких подсистем состоит АС Бронирование?», «Какие системы без стейкхолдеров?», «Какие процессы производят продукт Отель?»
 

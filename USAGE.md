@@ -80,8 +80,8 @@ Status:
 
 Response:
 {
-  "archHash": "2750d9ed630885d6a03f56c408a444bba192917a",
-  "coreVersion": "3.28.0",
+  "archHash": "...",
+  "coreVersion": "2026.36.0",
   "enableChecker": true
 }
 ```
@@ -89,9 +89,7 @@ Response:
 ### 3. Выполнение JSONata запроса
 **Tool:** `seaf_jsonata_query`
 
-Произвольные выражения — только через POST `seaf_jsonata_query`
-(GET `.../jsonata/:query` принимает только UUID предопределённого запроса,
-free-form выражение отклоняется с 403 Access denied).
+Для выполнения произвольных выражений в MCP используйте `seaf_jsonata_query` (POST).
 
 ```json
 {
@@ -114,41 +112,21 @@ Response:
 878
 ```
 
-### 4. Поиск компонентов
-**Tool:** `post_seaf_core_api_core_storage_search_search_run`
+### 4. Поиск по названию
+**Tool:** `find_entities`. Пример для портала с моделью Hotel Booking.
 
 ```json
 {
-  "name": "post_seaf_core_api_core_storage_search_search_run",
+  "name": "find_entities",
   "arguments": {
-    "choice": "seaf.company.systems",
-    "filters": [],
-    "searchQuery": "бронирование"
+    "section": "seaf.company.systems",
+    "text": "бронирование"
   }
 }
 ```
 
-`choice` — ключ сущности из `searchable-entities` (например `seaf.company.systems`;
-для поиска по всем — `__all__`, а не `$all`).
-
-**Ожидаемый ответ:**
-```
-Request:
-POST /seaf-core/api/core/storage/search/search-run
-
-Status:
-200
-
-Response:
-[
-  {
-    "_sfa_key": "example.app_system.hotel_booking",
-    "_sfa_entity": "seaf.company.systems",
-    "title": "АС Бронирование",
-    ...
-  }
-]
-```
+**Ожидаемый ответ:** `total` и `items` с `section`, `id`, `title` для совпадений.
+Используйте найденный `id` в `get_entity` или `get_relations`.
 
 ### 5. Описание результата JSONata-запроса
 **Tool:** `describe_query_result`
@@ -222,6 +200,78 @@ Response:
 Доступны только датасеты `seaf.company.ds.*`; служебные (`seaf.ds.*`, `seaf.toolkit.ds.*`)
 отклоняются до запроса (десятки МБ). Неизвестный ID — сообщение об ошибке
 (портал отвечает HTTP 200 с `null`).
+
+### 9. Вопросы об изменении
+**Tool:** `answer_business_question` на портале с бизнес-модулем.
+
+Найдите ID в `seaf.company.business.changes` через `find_entities` или
+`list_entities`. Затем запросите конкретный вопрос (номер 1–13) либо весь блок
+по изменению (`"all"`). Например, вопрос 1 на демо:
+
+```json
+{
+  "name": "answer_business_question",
+  "arguments": {"question": 1, "change": "demo.change.smb_monthly"}
+}
+```
+
+В ответе `question`, `title`, `answer` и `unknown`: неизвестное не следует
+додумывать. Для `"all"` возвращается массив; вопрос 14 будет пропущен, если не
+переданы оба параметра `system` и `date`. Если есть `omitted`, вызовите
+нужный вопрос отдельно. Для проверки отдельных объектов откройте их через
+`get_entity`; для версионного объекта можно передать номер, например
+`{"id": "demo.metric.revenue", "version": 2}`.
+
+### 10. Трасса системы к цели на дату
+**Tool:** `answer_business_question`, вопрос 14.
+
+```json
+{
+  "name": "answer_business_question",
+  "arguments": {
+    "question": 14,
+    "system": "demo.app_system.billing",
+    "date": "2027.06.30"
+  }
+}
+```
+
+На демо среди результатов есть трасса к `demo.goal.smb_regions`: это связи
+**конкретных объектов** с учётом даты и охвата. Если путей нет, `paths: []` для
+известной системы — допустимый ответ. `change` для вопроса 14 не требуется.
+
+### 11. Маршрут JOIN между разделами
+**Tool:** `find_relation_paths`.
+
+Если нужно написать свой JOIN, найдите допустимые по схеме переходы. Например,
+от систем к целям через разделы бизнес-модуля:
+
+```json
+{
+  "name": "find_relation_paths",
+  "arguments": {
+    "start_section": "seaf.company.systems",
+    "end_section": "seaf.company.change.goals",
+    "via_sections": [
+      "seaf.company.business.product_capabilities",
+      "seaf.company.business.capabilities",
+      "seaf.company.business.value_stages",
+      "seaf.company.business.metrics",
+      "seaf.company.business.targets"
+    ],
+    "max_steps": 8,
+    "all_lengths": true
+  }
+}
+```
+
+`via_sections` — список разрешённых промежуточных разделов, а не порядок обхода.
+В шагах смотрите `field`, `direction` (`in`/`out`) и `versioned: true` для
+версионных пар. Если нужны отсеянные по умолчанию хаб-поля, добавьте
+`include_generic: true`; если ответ `truncated: true`, сузьте `via_sections`.
+Возвращаются маршруты **между разделами**, без чтения экземпляров и выполнения
+JOIN. Для написания запроса найдите пример из группы `relations` через
+`find_jsonata_examples`. Для готовой трассы объектов воспользуйтесь вопросом 14.
 
 ## Конфигурация для OpenCode
 
@@ -311,12 +361,18 @@ curl http://localhost:8080/health
 # Версии
 curl http://localhost:8080/seaf-core/api/core/storage/versions
 
-# JSONata запрос (произвольные выражения — только POST; GET с free-form выражением даёт 403)
+# Произвольное выражение JSONata через POST
 curl -X POST http://localhost:8080/seaf-core/api/core/storage/jsonata \
   -H "Content-Type: application/json" \
   -d '{"query": "($keys($))"}'
 
-# Поиск
+# С параметрами на демо-стенде ArchTool 2026.36.0 (INSTALL.md, 3.C)
+# В MCP seaf_jsonata_query доступен только query
+curl -X POST http://127.0.0.1:18090/seaf-core/api/core/storage/jsonata \
+  -H "Content-Type: application/json" \
+  -d '{"query":"($params.x)","params":{"x":"ok"}}'
+
+# Поиск (прямой REST; этот endpoint скрыт из стандартного MCP-каталога)
 curl -X POST http://localhost:8080/seaf-core/api/core/storage/search/search-run \
   -H "Content-Type: application/json" \
   -d '{"choice": "seaf.company.systems", "filters": [], "searchQuery": "бронирование"}'

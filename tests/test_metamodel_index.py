@@ -1,8 +1,9 @@
 """Tests for the metamodel YAML examples index."""
 
+import json
 import os
 import sys
-import time
+from pathlib import Path
 
 import pytest
 
@@ -86,9 +87,83 @@ def test_exclusions(tree):
     assert not any("kadzo" in i or "draft" in i for i in ids)
 
 
+def test_validation_fixtures_pruned_before_reading(tmp_path):
+    business = tmp_path / "_metamodel_/seaf-company-business"
+    write(business / "validations/fixtures/cases/example.yaml", GOALS_YAML)
+    write(business / "validations/fixtures/broken.yaml", BROKEN_YAML)
+    write(business / "validations/rule.yaml", GOALS_YAML)
+    write(business / "presentations/fixtures/example.yaml", GOALS_YAML)
+    write(business / "__dev__/validation.yaml", DEV_YAML)
+    (business / "fixture_alias.yaml").symlink_to("validations/fixtures/cases/example.yaml")
+    (business / "dev_alias.yaml").symlink_to("__dev__/validation.yaml")
+
+    idx = MetamodelIndex(str(tmp_path))
+    assert {e["source_file"] for e in idx.entries()} == {
+        "_metamodel_/seaf-company-business/validations/rule.yaml",
+        "_metamodel_/seaf-company-business/presentations/fixtures/example.yaml",
+    }
+    assert idx.skipped_files == 0
+
+
+def test_business_expression_limit_is_local(tmp_path):
+    packages = tmp_path / "_metamodel_"
+    business = packages / "seaf-company-business"
+    other = packages / "seaf-company-business-other"
+
+    def snippet(name, length, **fields):
+        return {"title": name, "source": '"' + "я" * (length - 2) + '"', **fields}
+
+    write(business / "view.yaml", json.dumps({
+        "boundary": snippet("business boundary", 5_000),
+        "long": snippet("business long", 5_001, nested=snippet("business nested", 4)),
+        "very_long": snippet("business very long", 10_001, nested=snippet("business deep", 4)),
+    }, ensure_ascii=False))
+    write(other / "view.yaml", json.dumps({
+        "long": snippet("other long", 5_001),
+        "boundary": snippet("other boundary", 10_000),
+        "over_limit": snippet("other over limit", 10_001),
+    }, ensure_ascii=False))
+    (other / "business_alias.yaml").symlink_to("../seaf-company-business/view.yaml")
+    (business / "other_alias.yaml").symlink_to("../seaf-company-business-other/view.yaml")
+
+    entries = MetamodelIndex(str(tmp_path)).entries()
+    assert {(e["source_file"], e["question"], len(e["expression"])) for e in entries} == {
+        ("_metamodel_/seaf-company-business/view.yaml", "business boundary", 5_000),
+        ("_metamodel_/seaf-company-business/view.yaml", "business nested", 4),
+        ("_metamodel_/seaf-company-business/view.yaml", "business deep", 4),
+        ("_metamodel_/seaf-company-business/other_alias.yaml", "other long", 5_001),
+        ("_metamodel_/seaf-company-business/other_alias.yaml", "other boundary", 10_000),
+        ("_metamodel_/seaf-company-business-other/business_alias.yaml", "business boundary", 5_000),
+        ("_metamodel_/seaf-company-business-other/business_alias.yaml", "business nested", 4),
+        ("_metamodel_/seaf-company-business-other/business_alias.yaml", "business deep", 4),
+        ("_metamodel_/seaf-company-business-other/view.yaml", "other long", 5_001),
+        ("_metamodel_/seaf-company-business-other/view.yaml", "other boundary", 10_000),
+    }
+    stricter = MetamodelIndex(str(tmp_path), max_expression_chars=4_999)
+    tighter_entries = stricter.entries()
+    assert tighter_entries and all(len(e["expression"]) <= 4_999 for e in tighter_entries)
+
+
 def test_broken_file_does_not_break_index(tree):
     idx = MetamodelIndex(str(tree))
     assert idx.entries() and idx.skipped_files == 1
+
+
+def test_yaml_alias_cycles_do_not_break_index(tmp_path):
+    write(tmp_path / "aliases.yaml", """
+a: &loop
+  recurse: *loop
+  snippet: &snippet
+    source: "( $ )"
+b:
+  sequence: &sequence [*sequence, *snippet]
+""")
+    write(tmp_path / "normal.yaml", GOALS_YAML)
+    idx = MetamodelIndex(str(tmp_path))
+    assert {e["id"] for e in idx.entries()} == {
+        "yaml:aliases.yaml#a.snippet", "yaml:aliases.yaml#b.sequence", "yaml:normal.yaml#presentations.list",
+    }
+    assert idx.skipped_files == 0
 
 
 def test_file_size_limit(tree):
@@ -163,6 +238,25 @@ async def test_yaml_example_found(tools):
     assert yaml_hits and yaml_hits[0]["source_file"].endswith("list.yaml")
 
 
+async def test_tool_serializes_entries_from_yaml_with_circular_origin(tree, tools):
+    write(tree / "origins.yaml", """
+cyclic:
+  title: Спецпример с циклом
+  source: "( $ )"
+  origin: &origin {self: *origin}
+valid:
+  title: Спецпример с мапой
+  source: "( $ )"
+  origin: {people: seaf.company.ds.people}
+""")
+    result = await tools.find_jsonata_examples({"queries": ["спецпример"]})
+    examples = json.loads(json.dumps(result, ensure_ascii=False, allow_nan=False))["examples"]
+    assert {e["id"]: e["origin"] for e in examples} == {
+        "yaml:origins.yaml#cyclic": None,
+        "yaml:origins.yaml#valid": {"people": "seaf.company.ds.people"},
+    }
+
+
 async def test_tool_without_metamodel_path_still_works():
     async def run_query(q):
         return None
@@ -187,4 +281,10 @@ def test_real_metamodel_index():
     origins = [str(e["origin"]) for e in entries if e["origin"]]
     assert not any(o.startswith(("kadzo.", "seaf.company.ds.kadzo", "eco_facades."))
                    for o in origins)
-    assert all(len(e["expression"]) < 100_000 for e in entries)  # фрагменты, не файлы
+    root = Path(REAL_MM).resolve()
+    for e in entries:
+        relative_target = (root / e["source_file"]).resolve().relative_to(root)
+        dirs = (root.name, *relative_target.parts[:-1])
+        assert ("validations", "fixtures") not in zip(dirs, dirs[1:])
+        limit = 5_000 if "seaf-company-business" in dirs else 10_000
+        assert len(e["expression"]) <= limit, e["id"]
