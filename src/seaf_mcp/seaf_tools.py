@@ -8,9 +8,11 @@ import asyncio
 import json
 import logging
 import re
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from functools import lru_cache
 from importlib import resources
-from typing import Any, Awaitable, Callable
+from typing import Any, Awaitable, Callable, TypedDict
 
 from .describe_query import build_analyze_query
 from .jsonata_preflight import preflight
@@ -72,10 +74,45 @@ BUSINESS_SECTION_PARTS = {
     for name in names
 }
 
-STRUCTURAL_KEYS = {
-    "properties", "items", "allOf", "anyOf", "oneOf", "patternProperties",
-    "additionalProperties", "if", "then", "else", "not",
-}
+NON_LINK_DEFS = {"seaf.company.def.business.scope"}
+# seaf-metamodel/docs/business-module/registry.yaml → version_refs.
+VERSION_REF_KEYS = {"metric_ref", "option_ref", "plan_ref", "calc_ref"}
+
+
+@lru_cache(maxsize=256)
+def _map_pattern(pattern: str) -> re.Pattern[str] | None:
+    try:
+        return re.compile(pattern)
+    except re.error:
+        logger.warning("Unsupported relation-map pattern: %s", pattern)
+        return None
+
+
+@dataclass(frozen=True, order=True)
+class _MapSegment:
+    index: int
+    pattern: str = ""
+    excluded_names: tuple[str, ...] = ()
+    excluded_patterns: tuple[str, ...] = ()
+
+    def accepts(self, key: str) -> bool:
+        pattern = _map_pattern(self.pattern)
+        if pattern is None or not pattern.search(key) or key in self.excluded_names:
+            return False
+        # additionalProperties applies only to keys not covered by its siblings.
+        return not any(p is None or p.search(key) for p in map(_map_pattern, self.excluded_patterns))
+
+
+class _RelationField(TypedDict):
+    field: str
+    target: str
+
+
+class Relation(_RelationField, total=False):
+    versioned: bool
+    # Offsets into field.split(".") and selectors for schema-declared map keys.
+    # Absent means unknown (legacy fallback); [] means no maps.
+    map_segments: list[_MapSegment]
 
 
 def lit(value: Any) -> str:
@@ -138,62 +175,147 @@ def search_cookbook(entries: list[dict], queries: list[str],
 # Relation map from $manifestschema()
 # --------------------------------------------------------------------------
 
-def extract_relations(schema: dict) -> dict[str, list[dict[str, str]]]:
-    """Build {section: [{"field": "a.b", "target": section}]} from $rels refs."""
-    defs = schema.get("$defs", {}) or {}
-    result: dict[str, list[dict[str, str]]] = {}
+def extract_relations(schema: dict) -> dict[str, list[Relation]]:
+    """Build the relation map from $rels refs, with schema traversal metadata."""
+    defs = schema.get("$defs") or {}
+    result: dict[str, list[Relation]] = {}
 
-    def walk(node: Any, path: tuple[str, ...], out: set, seen: frozenset):
-        if isinstance(node, dict):
-            ref = node.get("$ref")
-            if isinstance(ref, str):
-                if ref.startswith("#/$rels/"):
-                    out.add((".".join(path), ref[len("#/$rels/"):].rsplit(".", 1)[0]))
-                elif ref.startswith("#/$defs/") and ref not in seen:
-                    walk(defs.get(ref[len("#/$defs/"):]), path, out, seen | {ref})
-            for key, val in node.items():
-                if key.startswith("$") or not isinstance(val, (dict, list)):
-                    continue  # $ref handled above; local $defs are not attributes
-                if key in STRUCTURAL_KEYS or key.startswith("^"):
-                    walk(val, path, out, seen)
-                else:
-                    walk(val, path + (key,), out, seen)
-        elif isinstance(node, list):
-            for val in node:
-                walk(val, path, out, seen)
+    def resolve(node: dict, seen: frozenset[str]) -> tuple[Any, frozenset[str]]:
+        ref = node.get("$ref")
+        if isinstance(ref, str) and ref.startswith("#/$defs/") and ref not in seen:
+            name = ref.removeprefix("#/$defs/")
+            if name not in NON_LINK_DEFS:
+                return defs.get(name), seen | {ref}
+        return None, seen
+
+    def has_version(node: Any, seen: frozenset[str]) -> bool:
+        if not isinstance(node, dict):
+            return False
+        if "version" in (node.get("properties") or {}):
+            return True
+        fragment, fragment_seen = resolve(node, seen)
+        return has_version(fragment, fragment_seen) or any(
+            has_version(part, seen) for part in node.get("allOf", [])
+        )
+
+    def walk(node: Any, path: tuple[str, ...], maps: tuple[_MapSegment, ...], seen: frozenset[str],
+             versioned: bool = False, object_has_version: bool = False, collection_root: bool = False):
+        if isinstance(node, list):
+            for child in node:
+                walk(child, path, maps, seen, versioned, object_has_version, collection_root)
+            return
+        if not isinstance(node, dict):
+            return
+        ref = node.get("$ref")
+        if path and isinstance(ref, str) and ref.startswith("#/$rels/"):
+            target = ref.removeprefix("#/$rels/").rsplit(".", 1)[0]
+            out.add((".".join(path), target, maps, versioned))
+
+        object_has_version = object_has_version or has_version(node, seen)
+        fragment, fragment_seen = resolve(node, seen)
+        if fragment is not None:
+            walk(fragment, path, maps, fragment_seen, versioned, object_has_version, collection_root)
+        for key, child in (node.get("properties") or {}).items():
+            walk(child, (*path, key), maps, seen, key in VERSION_REF_KEYS and object_has_version)
+        for key in ("allOf", "anyOf", "oneOf", "if", "then", "else", "not"):
+            walk(node.get(key), path, maps, seen, versioned, object_has_version, collection_root)
+        walk(node.get("items"), path, maps, seen, versioned)
+        # Ignore only the collection that contains entities. A map inside an
+        # entity can itself be at offset 0 before any named property.
+        patterns = node.get("patternProperties") or {}
+        for pattern, child in patterns.items():
+            route = maps if collection_root else (*maps, _MapSegment(len(path), pattern))
+            walk(child, path, route, seen, versioned)
+        extra = node.get("additionalProperties")
+        if isinstance(extra, dict):
+            segment = _MapSegment(len(path), excluded_names=tuple(sorted(node.get("properties") or {})),
+                                  excluded_patterns=tuple(sorted(patterns)))
+            walk(extra, path, maps if collection_root else (*maps, segment), seen, versioned)
 
     for section, node in (schema.get("properties") or {}).items():
-        out: set = set()
-        walk(node, (), out, frozenset())
-        rels = [{"field": f, "target": t} for f, t in sorted(out) if f]
-        if rels:
-            result[section] = rels
+        out: set[tuple[str, str, tuple[_MapSegment, ...], bool]] = set()
+        walk(node, (), (), frozenset(), collection_root=True)
+        if out:
+            result[section] = []
+            for field, target, maps, versioned in sorted(out):
+                rel: Relation = {"field": field, "target": target, "map_segments": list(maps)}
+                if versioned:
+                    rel["versioned"] = True
+                result[section].append(rel)
     return result
 
 
-def values_at(obj: Any, path: list[str]) -> list[Any]:
-    """Collect leaf values at a dotted path; lists are flattened, and map-like
-    objects (patternProperties, e.g. integrations.i001) are traversed."""
-    if not path:
-        if isinstance(obj, list):
-            return [v for item in obj for v in values_at(item, [])]
-        return [obj]
-    if isinstance(obj, list):
-        return [v for item in obj for v in values_at(item, path)]
-    if isinstance(obj, dict):
-        head, rest = path[0], path[1:]
-        if head in obj:
-            return values_at(obj[head], rest)
-        return [v for item in obj.values() if isinstance(item, dict) for v in values_at(item, path)]
-    return []
+_Location = tuple[int | str, ...]
 
 
-def outgoing_links(entity: dict, rels: list[dict[str, str]]) -> list[dict[str, str]]:
-    links = []
+def _values_at(node: Any, path: list[str], maps: tuple[_MapSegment, ...] | None,
+               depth: int = 0, parent: dict | None = None, row: str | None = None,
+               source_version: int | None = None, location: _Location = (),
+               ) -> Iterator[tuple[Any, dict | None, str | None, int | None, _Location]]:
+    if isinstance(node, list):
+        for index, item in enumerate(node):
+            item_row, item_version = row, source_version
+            if isinstance(item, dict):
+                if depth == 1 and path[0] == "versions":
+                    item_version = item.get("version")
+                elif isinstance(item.get("id"), str) and item["id"]:
+                    item_row = item["id"]
+            yield from _values_at(item, path, maps, depth, parent, item_row, item_version, (*location, index))
+    elif isinstance(node, dict) and maps and maps[0].index == depth:
+        for key, item in node.items():
+            if maps[0].accepts(key):
+                yield from _values_at(item, path, maps[1:], depth, node, row, source_version, (*location, key))
+    elif depth == len(path) and not maps:
+        yield node, parent, row, source_version, location
+    elif isinstance(node, dict) and depth < len(path):
+        key = path[depth]
+        if key in node:
+            yield from _values_at(node[key], path, maps, depth + 1, node, row, source_version, (*location, key))
+        elif maps is None:  # Map built without schema metadata: retain the old fallback.
+            for key, item in node.items():
+                if isinstance(item, dict):
+                    yield from _values_at(item, path, None, depth, parent, row, source_version, (*location, key))
+
+
+def values_at(obj: Any, path: list[str], map_segments: list[_MapSegment] | None = None) -> list[Any]:
+    """Collect leaf values; use the legacy map fallback only with unknown metadata."""
+    maps = tuple(map_segments) if map_segments is not None else None
+    return [value for value, *_ in _values_at(obj, path, maps)]
+
+
+def outgoing_links(entity: dict, rels: list[Relation], section: str = "") -> list[dict]:
+    """Extract reference occurrences, retaining the targets of each traversed route."""
+    routes: dict[str, dict[tuple[_MapSegment, ...] | None, list[Relation]]] = {}
     for rel in rels:
-        for value in values_at(entity, rel["field"].split(".")):
-            if isinstance(value, str) and value:
-                links.append({"field": rel["field"], "target_section": rel["target"], "id": value})
+        maps = tuple(rel["map_segments"]) if "map_segments" in rel else None
+        routes.setdefault(rel["field"], {}).setdefault(maps, []).append(rel)
+
+    links = []
+    for field, by_route in routes.items():
+        path = field.split(".")
+        occurrences: dict[_Location, dict] = {}
+        for maps, route_rels in by_route.items():
+            declared = {rel["target"] for rel in route_rels}
+            versioned = any(rel.get("versioned") for rel in route_rels)
+            for value, parent, row, source_version, location in _values_at(entity, path, maps):
+                if not isinstance(value, str) or not value:
+                    continue
+                # Multiple patterns can describe the very same occurrence. Merge
+                # their targets, not the targets of other locations with this field.
+                link = occurrences.setdefault(location, {"field": field, "targets": set(), "id": value, "ref": {}})
+                link["targets"].update(declared)
+                ref = link["ref"]
+                if row:
+                    ref["row"] = row
+                if type(source_version) is int:
+                    ref["source_version"] = source_version
+                if versioned and parent:
+                    if type(parent.get("version")) is int:
+                        ref["version"] = parent["version"]
+                    if section == BUSINESS_PREFIX + "evidences" and field == "subject.delta.option_ref":
+                        if isinstance(parent.get("delta_id"), str) and parent["delta_id"]:
+                            ref["target_row"] = parent["delta_id"]
+        links.extend(occurrences.values())
     return links
 
 
@@ -243,12 +365,12 @@ class SeafTools:
         self.run_dataset_inline = run_dataset_inline
         self.max_chars = max_chars
         self._catalog: SectionCatalog | None = None
-        self._relations: dict[str, list[dict[str, str]]] | None = None
+        self._relations: dict[str, list[Relation]] | None = None
         self._cookbook: list[dict] | None = None
         self._metamodel = MetamodelIndex(metamodel_path) if metamodel_path else None
         self._lock = asyncio.Lock()
 
-    async def relations(self) -> dict[str, list[dict[str, str]]]:
+    async def relations(self) -> dict[str, list[Relation]]:
         async with self._lock:
             if self._relations is None:
                 schema = await self.run_query("$manifestschema()")
@@ -316,17 +438,18 @@ class SeafTools:
         freq: dict[str, int] = {}
         for attr in data.get("attrs") or []:
             freq[attr] = freq.get(attr, 0) + 1
-        relations = (await self.relations()).get(section, [])
+        relmap = await self.relations()
+        outgoing = _describe_fields(relmap.get(section, []), "target")
         incoming = [
-            {"from_section": src, "field": r["field"]}
-            for src, rels in (await self.relations()).items()
-            for r in rels if r["target"] == section and src != section
+            {"from_section": src, **field}
+            for src, rels in relmap.items() if src != section
+            for field in _describe_fields(r for r in rels if r["target"] == section)
         ]
         return {
             "section": section,
             "count": data["count"],
             "attributes": dict(sorted(freq.items(), key=lambda kv: -kv[1])),
-            "outgoing_relation_fields": relations,
+            "outgoing_relation_fields": outgoing,
             "incoming_relation_fields": incoming,
             "sample_ids": data.get("samples") or [],
         }
@@ -356,14 +479,14 @@ class SeafTools:
              f'{{"total":$count($r),"items":[$r[[0..{limit - 1}]]]}}')
         return await self.run_query(q)
 
-    async def titles(self, ids: list[str]) -> dict[str, Any]:
-        """Resolve titles for many IDs in one query."""
-        ids = sorted({i for i in ids if isinstance(i, str)})
+    async def relation_targets(self, ids: set[str]) -> list[dict]:
+        """Resolve IDs in one query, keeping matches from every section."""
         if not ids:
-            return {}
-        q = (f'$ids:={lit(ids)}; $merge([$keys($)[$substring($,0,{len(SECTION_PREFIX)})={lit(SECTION_PREFIX)}]'
-             '.($o:=$lookup($$,$); $ids[$exists($lookup($o,$))].{$: $lookup($o,$).title})])')
-        return await self.run_query(q) or {}
+            return []
+        q = (f'$ids:={lit(sorted(ids))}; [$keys($)[$substring($,0,{len(SECTION_PREFIX)})={lit(SECTION_PREFIX)}]'
+             '.($s:=$; $o:=$lookup($$,$s); $ids[$exists($lookup($o,$))]'
+             '.{"id": $, "section": $s, "title": $lookup($o,$).title})]')
+        return _as_list(await self.run_query(q))
 
     async def get_relations(self, args: dict) -> Any:
         entity_id = args["id"]
@@ -376,37 +499,55 @@ class SeafTools:
             return found
         rows = found if isinstance(found, list) else [found]
 
+        def links(section: str, entity: dict) -> list[dict]:
+            rels = relmap.get(section, [])
+            if field_filter:
+                rels = [rel for rel in rels if rel["field"] == field_filter]
+            return outgoing_links(entity, rels, section)
+
         outgoing: list[dict] = []
         if direction in ("out", "both"):
-            for row in rows:
-                outgoing += outgoing_links(row["entity"] or {}, relmap.get(row["section"], []))
+            refs = [link for row in rows for link in links(row["section"], row["entity"] or {})]
+            matches: dict[str, dict[str, Any]] = {}
+            for target in await self.relation_targets({link["id"] for link in refs}):
+                matches.setdefault(target["id"], {})[target["section"]] = target.get("title")
+            for link in refs:
+                titles = matches.get(link["id"], {})
+                declared = link["targets"]
+                # Single-target fields still point to their declared section even if dangling.
+                sections = sorted(declared if len(declared) == 1 else declared & titles.keys())
+                for section in sections or [None]:
+                    outgoing.append({**link, "target_section": section, "title": titles.get(section),
+                                     "ambiguous": len(sections) > 1})
 
         incoming: list[dict] = []
+        # A duplicated ID can be the target of distinct edges. Name the target
+        # section in each incoming group only when the top-level section is ambiguous.
+        target_sections = {row["section"] for row in rows}
+        incoming_keys = ("field", "section", "target_section") if len(target_sections) > 1 else ("field", "section")
         if direction in ("in", "both"):
-            # Server-side prefilter by substring, exact match locally.
-            sources = sorted(relmap)
-            q = (f'$id:={lit(entity_id)}; $merge([{lit(sources)}.($s:=$; $o:=$lookup($$,$s); '
-                 '{$s: [$keys($o)[$contains($string($lookup($o,$)),$id)]'
-                 '.{"id":$,"v":$lookup($o,$)}]})])')
-            candidates = await self.run_query(q) or {}
-            for src, objs in candidates.items():
-                for obj in _as_list(objs):
-                    for link in outgoing_links(obj.get("v") or {}, relmap.get(src, [])):
-                        if link["id"] == entity_id:
-                            incoming.append({"section": src, "id": obj["id"],
-                                             "title": (obj.get("v") or {}).get("title"),
-                                             "field": link["field"]})
+            sources = sorted(src for src, rels in relmap.items() if any(
+                r["target"] in target_sections and (not field_filter or r["field"] == field_filter)
+                for r in rels
+            ))
+            if sources:
+                # Server-side prefilter by substring, exact match locally.
+                q = (f'$id:={lit(entity_id)}; $merge([{lit(sources)}.($s:=$; $o:=$lookup($$,$s); '
+                     '{$s: [$keys($o)[$contains($string($lookup($o,$)),$id)]'
+                     '.{"id":$,"v":$lookup($o,$)}]})])')
+                candidates = await self.run_query(q) or {}
+                for src, objs in candidates.items():
+                    for obj in _as_list(objs):
+                        entity = obj.get("v") or {}
+                        for link in links(src, entity):
+                            if link["id"] == entity_id:
+                                for section in sorted(link["targets"] & target_sections):
+                                    incoming.append({"section": src, "id": obj["id"], "title": entity.get("title"),
+                                                     "field": link["field"], "ref": link["ref"],
+                                                     "target_section": section})
 
-        if field_filter:
-            outgoing = [l for l in outgoing if l["field"] == field_filter]
-            incoming = [l for l in incoming if l["field"] == field_filter]
-
-        out_groups = _group(outgoing, ("field", "target_section"), "id")
-        shown = [i for g in out_groups for i in g["items"][:limit]]
-        names = await self.titles(shown)
-        for g in out_groups:
-            g["items"] = [{"id": i, "title": names.get(i)} for i in g["items"]]
-        in_groups = _group(incoming, ("field", "section"), None)
+        out_groups = _group(outgoing, ("field", "target_section"))
+        in_groups = _group(incoming, incoming_keys)
 
         truncated = False
         for g in [*out_groups, *in_groups]:
@@ -666,7 +807,10 @@ class SeafTools:
              "description": "Когда вызывать: нужны связи объекта — outgoing (на что он ссылается) и incoming "
                             "(кто ссылается на него: подсистемы — incoming is_part_of, компоненты — incoming "
                             "realizes_system, таблицы — incoming system). Возвращает группы по полю с count, "
-                            "до limit элементов и title. У крупных объектов сужайте direction/field. "
+                            "до limit элементов с title и, если есть, refs с версиями и ID строк. "
+                            "У исходящих связей target_section — раздел цели, ambiguous — несколько "
+                            "совпадений; у входящих target_section указан, если ID есть в нескольких разделах. "
+                            "У крупных объектов сужайте direction/field. "
                             "Дальше: get_entity на связанном id.",
              "inputSchema": schema({
                  "id": id_prop,
@@ -918,13 +1062,36 @@ def _as_list(value: Any) -> list:
     return value if isinstance(value, list) else [value]
 
 
-def _group(links: list[dict], keys: tuple[str, ...], value_key: str | None) -> list[dict]:
-    """Group links by keys; collect unique values (ids or {id,title}) per group."""
-    groups: dict[tuple, dict] = {}
+def _describe_fields(rels: Iterable[Relation], target_key: str | None = None) -> list[dict]:
+    """Project relation fields without exposing schema traversal metadata."""
+    fields: dict[tuple, dict] = {}
+    for rel in rels:
+        name = rel["field"]
+        if target_key:
+            target = rel["target"]
+            field = fields.setdefault((name, target), {"field": name, target_key: target})
+        else:
+            field = fields.setdefault((name,), {"field": name})
+        if rel.get("versioned"):
+            field["versioned"] = True
+    return list(fields.values())
+
+
+def _group(links: list[dict], keys: tuple[str, ...]) -> list[dict]:
+    """Group by field and section, merging distinct occurrences for the same ID."""
+    groups: dict[tuple, dict[str, dict]] = {}
     for link in links:
-        k = tuple(link[x] for x in keys)
-        g = groups.setdefault(k, {**{x: link[x] for x in keys}, "items": []})
-        item = link[value_key] if value_key else {"id": link["id"], "title": link.get("title")}
-        if item not in g["items"]:
-            g["items"].append(item)
-    return list(groups.values())
+        group = groups.setdefault(tuple(link[key] for key in keys), {})
+        item = group.setdefault(link["id"], {"id": link["id"], "title": link["title"], "refs": []})
+        if link.get("ambiguous"):
+            item["ambiguous"] = True
+        if link["ref"] not in item["refs"]:
+            item["refs"].append(link["ref"])
+    result = []
+    for key, group in groups.items():
+        items = list(group.values())
+        for item in items:
+            if not any(item["refs"]):
+                del item["refs"]
+        result.append({**dict(zip(keys, key)), "items": items})
+    return result

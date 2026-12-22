@@ -48,10 +48,12 @@ SCHEMA = {
 def test_extract_relations():
     rel = extract_relations(SCHEMA)
     assert rel["seaf.company.sys_components"] == [
-        {"field": "realizes_system", "target": "seaf.company.systems"},
-        {"field": "stakeholders.name", "target": "seaf.company.people"},
+        {"field": "realizes_system", "target": "seaf.company.systems", "map_segments": []},
+        {"field": "stakeholders.name", "target": "seaf.company.people", "map_segments": []},
     ]
-    assert rel["seaf.company.systems"] == [{"field": "integrations.service", "target": "seaf.company.services"}]
+    integration, = rel["seaf.company.systems"]
+    assert (integration["field"], integration["target"]) == ("integrations.service", "seaf.company.services")
+    assert [segment.index for segment in integration["map_segments"]] == [1]
     assert "seaf.company.empty" not in rel
 
 
@@ -61,6 +63,30 @@ def test_values_at_lists_and_maps():
     assert values_at({"stakeholders": [{"name": "p1"}, {"name": "p2"}]}, ["stakeholders", "name"]) == ["p1", "p2"]
     assert values_at({"c": ["a", "b"]}, ["c"]) == ["a", "b"]
     assert values_at({}, ["x"]) == []
+
+
+@pytest.mark.parametrize("map_keyword", ["patternProperties", "additionalProperties"])
+def test_maps_through_refs_and_items(map_keyword):
+    entry = {"properties": {"service": {"$ref": "#/$rels/seaf.company.services.service"}}}
+    mapping = {map_keyword: {".*": entry} if map_keyword == "patternProperties" else entry}
+    schema = {"$defs": {"map": mapping}, "properties": {"test": {"additionalProperties": {
+        "properties": {"entries": {"items": {"$ref": "#/$defs/map"}}},
+    }}}}
+    rels = extract_relations(schema)["test"]
+    rel, = rels
+    assert (rel["field"], rel["target"]) == ("entries.service", "seaf.company.services")
+    assert [segment.index for segment in rel["map_segments"]] == [1]
+    # A map entry can have the same name as the next field in the dotted path.
+    entity = {"entries": [{"service": {"service": "srv"}}, {"other": {"extra": {"service": "wrong"}}}]}
+    assert [link["id"] for link in outgoing_links(entity, rels)] == ["srv"]
+
+
+def test_unknown_map_metadata_keeps_legacy_fallback():
+    entity = {"nested": {"owner": "person"}}
+    rel = {"field": "owner", "target": "seaf.company.people"}
+    assert values_at(entity, ["owner"], []) == []
+    assert [link["id"] for link in outgoing_links(entity, [rel])] == ["person"]
+    assert outgoing_links(entity, [{**rel, "map_segments": []}]) == []
 
 
 def test_outgoing_links():
@@ -98,7 +124,7 @@ class FakePortal:
             return {"seaf.company.sys_components": {"id": "c1", "v": {"title": "C1", "realizes_system": "sys1"}},
                     "seaf.company.systems": [{"id": "sys2", "v": {"title": "other", "x": "sys10"}}]}
         if q.startswith("$ids:="):
-            return {"srv": "Service"}
+            return [{"id": "srv", "section": "seaf.company.services", "title": "Service"}]
         if q.startswith("$id:="):
             return {"section": "seaf.company.systems", "entity": {"title": "S1", "integrations": {"i1": {"service": "srv"}}}}
         raise AssertionError(q)
@@ -306,4 +332,37 @@ def test_business_parts_match_registry():
     namespace = registry["package"]["namespace"]
     assert BUSINESS_SECTION_PARTS == {
         f"{namespace}.{entity['name']}": titles[entity["part"]] for entity in registry["entities"]
+    }
+
+
+def test_map_keys_follow_patterns_and_exclude_declared_properties():
+    rel = {"$ref": "#/$rels/seaf.company.services.service"}
+    mapping = {"properties": {"metadata": {}},
+               "patternProperties": {"^i[0-9]+$": {"properties": {"service": rel}}},
+               "additionalProperties": {"properties": {"extra": rel}}}
+    schema = {"properties": {"test": {"properties": {"m": mapping}}}}
+    entity = {"m": {"i1": {"service": "yes", "extra": "wrong"},
+                    "metadata": {"service": "wrong", "extra": "wrong"},
+                    "other": {"service": "wrong", "extra": "yes"}}}
+    links = outgoing_links(entity, extract_relations(schema)["test"])
+    assert [(link["field"], link["id"]) for link in links] == [("m.extra", "yes"), ("m.service", "yes")]
+
+
+@pytest.mark.parametrize("map_keyword", ["patternProperties", "additionalProperties"])
+def test_map_at_entity_root_is_not_the_section_collection(map_keyword):
+    fixed = {"$ref": "#/$rels/seaf.company.services.service"}
+    person = {"$ref": "#/$rels/seaf.company.people.person"}
+    entry = {"properties": {"ref": person}}
+    entity_schema = {"properties": {"ref": fixed, "metadata": {}},
+                     map_keyword: {"^i[0-9]+$": entry} if map_keyword == "patternProperties" else entry}
+    schema = {"$defs": {"entity": entity_schema}, "properties": {
+        "test": {"allOf": [{"patternProperties": {".*": {"$ref": "#/$defs/entity"}}}]},
+    }}
+    rels = extract_relations(schema)["test"]
+    maps_by_target = {rel["target"]: [segment.index for segment in rel["map_segments"]] for rel in rels}
+    assert maps_by_target == {"seaf.company.services": [], "seaf.company.people": [0]}
+    entity = {"ref": "fixed", "i1": {"ref": "nested"}, "metadata": {"ref": "wrong"}}
+    links = outgoing_links(entity, rels)
+    assert {link["id"]: link["targets"] for link in links} == {
+        "fixed": {"seaf.company.services"}, "nested": {"seaf.company.people"},
     }
