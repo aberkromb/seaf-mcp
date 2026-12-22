@@ -8,6 +8,7 @@ import asyncio
 import json
 import logging
 import re
+from dataclasses import dataclass
 from importlib import resources
 from typing import Any, Awaitable, Callable
 
@@ -19,6 +20,7 @@ from .relation_paths import build_section_graph, find_paths
 logger = logging.getLogger(__name__)
 
 SECTION_PREFIX = "seaf.company."
+BUSINESS_PREFIX = f"{SECTION_PREFIX}business."
 GUIDE_URI = "seaf://metamodel-guide"
 
 DATASET_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -53,6 +55,21 @@ SECTION_DESCRIPTIONS: dict[str, str] = {
     "seaf.company.technologies": "Технологии: технологический радар, используются системами и компонентами.",
     "seaf.company.artefacts": "Артефакты: ADR, концепции, паттерны, отчёты.",
     "seaf.company.people": "Люди: владельцы и стейкхолдеры (ссылки через stakeholders.name и др.).",
+}
+
+# seaf-metamodel/docs/business-module/registry.yaml: parts и entities.
+BUSINESS_SECTION_PARTS = {
+    BUSINESS_PREFIX + name: part
+    for part, names in (
+        ("I. Намерение", ("metrics", "metric_links", "targets")),
+        ("II. Ценностная модель", ("partners", "value_streams", "value_stages", "offers", "value_exchanges")),
+        ("III. Операционная модель", ("capabilities", "roles", "org_units", "product_capabilities")),
+        ("IV. Нормативная модель", ("obligations", "decision_points", "business_rules")),
+        ("V. Изменение", ("changes", "options", "effect_calcs", "assumptions", "measurement_plans",
+                         "experiments", "reviews")),
+        ("VI. Происхождение факта", ("evidences",)),
+    )
+    for name in names
 }
 
 STRUCTURAL_KEYS = {
@@ -189,6 +206,34 @@ RunDataset = Callable[[str, dict[str, Any] | None], Awaitable[Any]]
 RunDatasetInline = Callable[[str | dict, str, dict[str, Any] | None], Awaitable[Any]]
 
 
+@dataclass(frozen=True)
+class SectionCatalog:
+    root_keys: tuple[str, ...]
+    sections: dict[str, dict[str, str]]
+
+    @property
+    def has_business_module(self) -> bool:
+        return any(key.startswith(BUSINESS_PREFIX) for key in self.root_keys)
+
+
+def _catalog_text(value: Any, fallback: str) -> str:
+    return value if isinstance(value, str) and value.strip() else fallback
+
+
+def _section_fields(section: str, catalog: SectionCatalog | None) -> dict[str, str]:
+    meta = catalog.sections.get(section, {}) if catalog else {}
+    segments = section.split(".")
+    fields = {
+        "title": meta.get("title", section),
+        "description": (meta["description"] if meta and catalog.has_business_module
+                        else SECTION_DESCRIPTIONS.get(section, "")),
+        "module": segments[2] if section.startswith(SECTION_PREFIX) and len(segments) >= 4 else "core",
+    }
+    if section in BUSINESS_SECTION_PARTS:
+        fields["part"] = BUSINESS_SECTION_PARTS[section]
+    return fields
+
+
 class SeafTools:
     def __init__(self, run_query: RunQuery, run_dataset: RunDataset | None = None,
                  run_dataset_inline: RunDatasetInline | None = None,
@@ -197,6 +242,7 @@ class SeafTools:
         self.run_dataset = run_dataset
         self.run_dataset_inline = run_dataset_inline
         self.max_chars = max_chars
+        self._catalog: SectionCatalog | None = None
         self._relations: dict[str, list[dict[str, str]]] | None = None
         self._cookbook: list[dict] | None = None
         self._metamodel = MetamodelIndex(metamodel_path) if metamodel_path else None
@@ -210,18 +256,58 @@ class SeafTools:
                 logger.info(f"Relation map built for {len(self._relations)} sections")
             return self._relations
 
+    async def catalog(self) -> SectionCatalog:
+        """Read section metadata and root keys together; cache only a successful read."""
+        async with self._lock:
+            if self._catalog is None:
+                q = ('$root := $keys($); $entities := $.entities; '
+                     '{"root_keys": [$root], "sections": '
+                     f'[$root[$substring($,0,{len(SECTION_PREFIX)})={lit(SECTION_PREFIX)}].('
+                     '$section := $; $meta := $lookup($entities, $section); '
+                     '{"section": $section, "title": $meta.title, "description": $meta.description})]}')
+                data = await self.run_query(q)
+                if (not isinstance(data, dict) or not isinstance(data.get("root_keys"), list)
+                        or not all(isinstance(key, str) for key in data["root_keys"])
+                        or not isinstance(data.get("sections"), list)):
+                    raise ValueError("Invalid section catalog response from portal")
+                sections = {}
+                for row in data["sections"]:
+                    section = row["section"]
+                    sections[section] = {
+                        "title": _catalog_text(row.get("title"), section),
+                        "description": _catalog_text(row.get("description"), SECTION_DESCRIPTIONS.get(section, "")),
+                    }
+                self._catalog = SectionCatalog(tuple(data["root_keys"]), sections)
+            return self._catalog
+
+    async def has_business_module(self) -> bool:
+        return (await self.catalog()).has_business_module
+
+    async def _catalog_or_none(self) -> SectionCatalog | None:
+        try:
+            return await self.catalog()
+        except Exception as exc:
+            # Only section presentation can fall back; module detection must surface portal errors.
+            logger.warning("Could not load section catalog: %s", exc)
+            return None
+
     # --- handlers ---------------------------------------------------------
 
     async def list_sections(self, args: dict) -> Any:
         q = (f'$keys($)[$substring($,0,{len(SECTION_PREFIX)})={lit(SECTION_PREFIX)}]'
              '.{"section":$, "count":$count($keys($lookup($$,$)))}')
         rows = _as_list(await self.run_query(q))
-        for row in rows:
-            row["description"] = SECTION_DESCRIPTIONS.get(row["section"], "")
-        return rows
+        catalog = await self._catalog_or_none() if rows else None
+        return [{**row, **_section_fields(row["section"], catalog)} for row in rows]
 
     async def describe_section(self, args: dict) -> Any:
         section = args["section"]
+        info = await self._describe_section(section)
+        if "error" not in info:
+            info.update(_section_fields(section, await self._catalog_or_none()))
+        return info
+
+    async def _describe_section(self, section: str) -> dict:
         q = (f'$o:=$lookup($,{lit(section)}); $ks:=$keys($o); '
              '{"count":$count($ks),"samples":[$ks[[0..2]]],"attrs":[$ks.$keys($lookup($o,$))]}')
         data = await self.run_query(q)
@@ -238,7 +324,6 @@ class SeafTools:
         ]
         return {
             "section": section,
-            "description": SECTION_DESCRIPTIONS.get(section, ""),
             "count": data["count"],
             "attributes": dict(sorted(freq.items(), key=lambda kv: -kv[1])),
             "outgoing_relation_fields": relations,
@@ -435,7 +520,7 @@ class SeafTools:
         async def inspect_one(section: str) -> dict:
             async with semaphore:
                 try:
-                    info = await self.describe_section({"section": section})
+                    info = await self._describe_section(section)
                     if "error" in info:
                         return {"section": section, "error": info["error"]}
                     q = (f'$o:=$lookup($,{lit(section)}); $ks:=$keys($o)[[0..{sample_limit - 1}]]; '
@@ -447,7 +532,14 @@ class SeafTools:
                 except Exception as e:
                     return {"section": section, "error": f"{type(e).__name__}: {e}"}
 
-        return {"sections": await asyncio.gather(*(inspect_one(s) for s in sections)),
+        rows = await asyncio.gather(*(inspect_one(s) for s in sections))
+        found = [row for row in rows if "error" not in row]
+        if found:
+            # Share even a failed catalog lookup within this batch, but retry on the next call.
+            catalog = await self._catalog_or_none()
+            for row in found:
+                row.update(_section_fields(row["section"], catalog))
+        return {"sections": rows,
                 "note": "samples are capped; use describe_section for one section without samples."}
 
     async def get_dataset(self, args: dict) -> Any:
@@ -519,13 +611,15 @@ class SeafTools:
         return [
             {"name": "list_sections", "title": "Разделы модели", "handler": self.list_sections,
              "description": "Когда вызывать: в начале работы или когда неизвестно, в каком разделе искать "
-                            "данные. Возвращает разделы seaf.company.* с числом объектов и описанием. "
+                            "данные. Возвращает разделы seaf.company.* с числом объектов, названием, "
+                            "описанием, модулем и частью (I–VI для бизнес-модуля). "
                             "Дальше: inspect_sections (структура и образцы нескольких разделов) или "
                             "describe_section (один раздел без образцов).",
              "inputSchema": schema({}, [])},
             {"name": "describe_section", "title": "Структура раздела", "handler": self.describe_section,
              "description": "Когда вызывать: нужна структура ОДНОГО раздела без образцов — атрибуты с "
-                            "частотой, исходящие/входящие поля-связи, примеры ID. Для образцов данных и "
+                            "частотой, исходящие/входящие поля-связи, примеры ID. Также возвращает название, "
+                            "описание, модуль и часть (I–VI для бизнес-модуля). Для образцов данных и "
                             "нескольких разделов сразу используйте inspect_sections. "
                             "Дальше: list_entities (выборка по фильтрам) или describe_query_result "
                             "(разведка перед JSONata).",

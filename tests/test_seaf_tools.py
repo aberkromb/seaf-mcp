@@ -1,14 +1,21 @@
 """Unit tests for high-level SEAF tools (no network)."""
 
+import asyncio
 import json
 import os
 import sys
+from pathlib import Path
 
 import pytest
+import yaml
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from seaf_mcp.seaf_tools import SeafTools, extract_relations, lit, load_guide, outgoing_links, values_at
+from seaf_mcp.errors import PortalError
+from seaf_mcp.seaf_tools import (
+    BUSINESS_PREFIX, BUSINESS_SECTION_PARTS, SECTION_DESCRIPTIONS, SeafTools,
+    extract_relations, lit, load_guide, outgoing_links, values_at,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -149,3 +156,154 @@ async def test_list_entities_page_window():
     r = await t.list_entities({"section": "x", "offset": 40, "limit": 20})
     assert "$page := $matched[[40..59]]" in seen[0]
     assert r == {"section": "x", "total": 100, "offset": 40, "items": []}
+
+
+SYSTEMS = "seaf.company.systems"
+CLIENTS = "seaf.company.ba.clients"
+DIAGRAMS = "seaf.company.app.diagrams.asis"
+CHANGES = BUSINESS_PREFIX + "changes"
+
+
+@pytest.fixture
+def entities():
+    return json.loads((Path(__file__).parent / "fixtures" / "business" / "entities.json").read_text("utf-8"))
+
+
+class CatalogPortal:
+    def __init__(self, root_keys, entities=None):
+        self.root_keys = root_keys
+        self.entities = entities or {}
+        self.sections = [key for key in root_keys if key.startswith("seaf.company.")]
+        self.catalog_calls = 0
+        self.catalog_error = None
+        self.count = 1
+
+    async def __call__(self, q):
+        if '"root_keys"' in q:
+            self.catalog_calls += 1
+            await asyncio.sleep(0)  # Give concurrent callers a chance to enter catalog().
+            if self.catalog_error:
+                raise self.catalog_error
+            return {"root_keys": self.root_keys, "sections": [
+                {"section": section, **self.entities.get(section, {})} for section in self.sections
+            ]}
+        if '"count":$count($keys(' in q:
+            return [{"section": section, "count": self.count} for section in self.sections]
+        if '"count":$count($ks)' in q:
+            return {"count": self.count, "samples": ["example.system.first"], "attrs": ["title"]}
+        if q == "$manifestschema()":
+            return SCHEMA
+        raise AssertionError(q)
+
+
+async def test_business_catalog(entities):
+    portal = CatalogPortal([*entities, DIAGRAMS, "entities", "docs"], entities)
+    tools = SeafTools(portal)
+    sections, details, has_module = await asyncio.gather(
+        tools.list_sections({}), tools.describe_section({"section": CHANGES}), tools.has_business_module(),
+    )
+    assert has_module is True
+    assert portal.catalog_calls == 1
+    assert set((await tools.catalog()).root_keys) == set(portal.root_keys)
+    business = [row for row in sections if row["module"] == "business"]
+    assert len(business) == 23
+    assert {row["section"]: row["part"] for row in business} == BUSINESS_SECTION_PARTS
+    for row in business:
+        expected = entities[row["section"]]
+        assert row["title"] == expected["title"] and any("а" <= c.lower() <= "я" for c in row["title"])
+        assert row["description"] == expected["description"]
+    assert details["title"] == "Изменения"
+    assert details["description"] == entities[CHANGES]["description"]
+    assert details["module"] == "business" and details["part"] == "V. Изменение"
+    by_id = {row["section"]: row for row in sections}
+    assert by_id[SYSTEMS]["module"] == "core"
+    assert by_id[CLIENTS]["module"] == "ba"
+    assert by_id[DIAGRAMS]["module"] == "app"
+    assert by_id[SYSTEMS]["description"] == entities[SYSTEMS]["description"]
+    assert "part" not in by_id[SYSTEMS]
+
+    portal.count = 2
+    assert (await tools.list_sections({}))[0]["count"] == 2
+    assert portal.catalog_calls == 1
+
+
+async def test_catalog_without_business_preserves_descriptions(entities):
+    # $.entities can advertise business sections which do not exist in the root.
+    portal = CatalogPortal([SYSTEMS, "entities"], entities)
+    tools = SeafTools(portal)
+    (row,) = await tools.list_sections({})
+    details = await tools.describe_section({"section": SYSTEMS})
+    assert await tools.has_business_module() is False
+    for section in (row, details):
+        assert section["title"] == entities[SYSTEMS]["title"]
+        assert section["description"] == SECTION_DESCRIPTIONS[SYSTEMS] != entities[SYSTEMS]["description"]
+    assert portal.catalog_calls == 1
+
+
+async def test_catalog_without_entities_detects_business():
+    portal = CatalogPortal([SYSTEMS, CHANGES])
+    tools = SeafTools(portal)
+    assert await tools.has_business_module() is True
+    system, change = await tools.list_sections({})
+    details = await tools.describe_section({"section": SYSTEMS})
+    for section in (system, details):
+        assert section["title"] == SYSTEMS and section["description"] == SECTION_DESCRIPTIONS[SYSTEMS]
+    assert change["title"] == CHANGES and change["description"] == ""
+    assert change["module"] == "business" and change["part"] == "V. Изменение"
+    assert portal.catalog_calls == 1
+
+
+async def test_catalog_falls_back_per_field(entities):
+    portal = CatalogPortal([SYSTEMS, CLIENTS, CHANGES, DIAGRAMS, "entities"], {
+        SYSTEMS: {"title": entities[SYSTEMS]["title"], "description": ""},
+        CLIENTS: {"title": "  ", "description": entities[CLIENTS]["description"]},
+        CHANGES: entities[CHANGES],
+    })
+    tools = SeafTools(portal)
+    system, client, change, diagram = await tools.list_sections({})
+    assert system["title"] == entities[SYSTEMS]["title"]
+    assert system["description"] == SECTION_DESCRIPTIONS[SYSTEMS]
+    assert client["title"] == CLIENTS
+    assert client["description"] == entities[CLIENTS]["description"]
+    assert change["description"] == entities[CHANGES]["description"]
+    assert diagram["description"] == SECTION_DESCRIPTIONS[DIAGRAMS]
+    assert await tools.has_business_module() is True
+    assert portal.catalog_calls == 1
+
+
+@pytest.mark.parametrize("handler", ["list_sections", "describe_section"])
+async def test_catalog_failure_falls_back_and_retries(handler, entities, caplog):
+    portal = CatalogPortal([SYSTEMS, CHANGES, "entities"], entities)
+    portal.catalog_error = PortalError(503, "test portal unavailable")
+    tools = SeafTools(portal)
+
+    async def system_section():
+        if handler == "list_sections":
+            return next(row for row in await tools.list_sections({}) if row["section"] == SYSTEMS)
+        return await tools.describe_section({"section": SYSTEMS})
+
+    fallback = await system_section()
+    assert fallback["title"] == SYSTEMS and fallback["description"] == SECTION_DESCRIPTIONS[SYSTEMS]
+    assert "test portal unavailable" in caplog.text
+    with pytest.raises(PortalError) as exc:
+        await tools.has_business_module()
+    assert exc.value is portal.catalog_error
+    assert portal.catalog_calls == 2
+
+    portal.catalog_error = None
+    recovered = await system_section()
+    assert recovered["title"] == entities[SYSTEMS]["title"]
+    assert recovered["description"] == entities[SYSTEMS]["description"]
+    assert await tools.has_business_module() is True
+    assert portal.catalog_calls == 3
+
+
+@pytest.mark.skipif(not os.getenv("SEAF_METAMODEL_PATH"), reason="SEAF_METAMODEL_PATH not set")
+def test_business_parts_match_registry():
+    path = Path(os.environ["SEAF_METAMODEL_PATH"]) / "docs" / "business-module" / "registry.yaml"
+    registry = yaml.safe_load(path.read_text("utf-8"))
+    titles = {part["id"]: part["title"] for part in registry["parts"]}
+    namespace = registry["package"]["namespace"]
+    assert BUSINESS_SECTION_PARTS == {
+        f"{namespace}.{entity['name']}": titles[entity["part"]] for entity in registry["entities"]
+    }

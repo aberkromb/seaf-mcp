@@ -54,3 +54,14 @@ async def test_direct_jsonata_accepts_params(server):
     )
     assert response.is_success()
     assert response.body == "ok"
+
+
+async def test_business_section_catalog(server):
+    sections = json.loads(await server._execute_tool("list_sections", {}))
+    business = [row for row in sections if row["module"] == "business"]
+    assert len(business) == 23
+    change = next(row for row in business if row["section"] == "seaf.company.business.changes")
+    assert change["title"] == "Изменения"
+    assert change["part"] == "V. Изменение"
+    assert change["description"]
+    assert await server.seaf_tools.has_business_module() is True
