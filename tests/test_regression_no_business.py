@@ -21,6 +21,7 @@ BASELINE = Path(__file__).parent / "fixtures" / "nobiz" / "baseline.json"
 # Paths from the response root: strings are object keys, None matches array indexes only.
 # A permitted path may be added, removed or changed; siblings are still compared.
 ALLOWED_DIFFERENCES: set[tuple[str, tuple[str | int | None, ...]]] = {
+    # M02: additive name and module annotations; legacy descriptions remain exact.
     ("list_sections", (None, "title")),
     ("list_sections", (None, "module")),
     ("describe_section", ("title",)),
@@ -91,6 +92,40 @@ async def test_tool_response_without_business(row, control_server):
         if row["tool"] == "get_relations" and row["arguments"]["id"] == "example.shared.catalog":
             group, = actual["incoming"]
             assert group["target_section"] == "seaf.company.ba.products"
+    finally:
+        await server.cleanup()
+
+
+@pytest.mark.anyio
+@pytest.mark.skipif(not URL, reason="SEAF_NOBIZ_IT_URL not set")
+async def test_business_question_reports_missing_module(control_server):
+    server = SeafMCPServer(*control_server)
+    try:
+        response = await server._execute_tool("answer_business_question", {"question": 1, "change": "example.change"})
+        assert json.loads(response) == {"error": "Бизнес-модуль не подключён: нет разделов seaf.company.business.*"}
+    finally:
+        await server.cleanup()
+
+
+@pytest.mark.anyio
+@pytest.mark.skipif(not URL, reason="SEAF_NOBIZ_IT_URL not set")
+async def test_list_problems_serves_core_validators_without_business(control_server):
+    server = SeafMCPServer(*control_server)
+    try:
+        # Compare a real core group to the raw portal rows. Also call without a
+        # group so the tool checks for business coverage and omits it on this stand.
+        group = "seaf.metamodel.ai"
+        raw_rows = await server.read_problems()
+        assert all(not row["id"].startswith("seaf.metamodel.business") for row in raw_rows)
+        all_expected = [{"validator": row["id"], "title": row["title"], "count": len(row["items"])}
+                        for row in raw_rows]
+        expected = [row for row in all_expected if row["validator"].startswith(group)]
+        assert any(row["validator"] == "seaf.metamodel.ai.solutions.schema" for row in expected)
+        args = {"include_empty": True, "limit": 0}
+        scoped = json.loads(await server._execute_tool("list_problems", {**args, "group": group}))
+        assert scoped == {"summary": expected, "items": [], "total": sum(row["count"] for row in expected)}
+        unfiltered = json.loads(await server._execute_tool("list_problems", args))
+        assert unfiltered == {"summary": all_expected, "items": [], "total": sum(row["count"] for row in all_expected)}
     finally:
         await server.cleanup()
 
