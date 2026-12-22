@@ -18,6 +18,8 @@
 
 Входит:
 
+0. **Доступ к REST.** `SeafTools` сейчас умеет только POST JSONata и датасеты. В `server.py` добавить метод чтения `/storage/problems/` через `rest_client` (по образцу `run_dataset`) и передать его в `SeafTools` необязательным аргументом конструктора, чтобы существующие вызовы не сломались.
+
 1. Tool `list_problems(group?, rule_id?, object_id?, mode?, include_empty?, limit?)`:
    - источник — `GET /seaf-core/api/core/storage/problems/`, ответ `[{id, title, items[]}]`;
    - `group` — префикс `id` валидатора, например `seaf.metamodel.business`;
@@ -37,6 +39,7 @@
 ## Файлы
 
 ```
+src/seaf_mcp/server.py
 src/seaf_mcp/seaf_tools.py       (или новый модуль problems.py, подключённый в seaf_tools)
 src/seaf_mcp/data/business_rules.json
 tests/test_problems.py
@@ -47,7 +50,7 @@ tests/test_integration_business.py
 
 ## Критерии приёмки
 
-1. На `problems.json` счётчики, фильтры и `limit` верны (unit-тесты, включая элемент без `rule_id`).
+1. Счётчики, фильтры `group`, `rule_id`, `object_id`, `mode` и `limit` верны (unit-тесты). На демо у всех валидаторов модуля пустые `items`, поэтому `problems.json` проверяет только форму ответа и `total: 0` для группы модуля. Для фильтров — синтетические элементы в самом тесте: формат из §10.2, ID `demo.*`, все три режима, хотя бы один элемент без `rule_id`.
 2. `business_rules.json` покрывает все 21 валидатор реестра; тест сверяет ID и uid с `registry.yaml` при заданном `SEAF_METAMODEL_PATH`.
 3. На стенде с демо `list_problems(group="seaf.metamodel.business")` — `total: 0`.
 4. На портале без модуля tool работает для остальных групп.
