@@ -8,7 +8,8 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from seaf_mcp.relation_paths import build_section_graph, find_paths
+from seaf_mcp.relation_paths import (GENERIC_FIELD_MIN_TARGETS, HUB_FIELD_MIN_SECTIONS,
+                                     MAX_PATHS, build_section_graph, find_paths, generic_fields)
 from seaf_mcp.seaf_tools import SeafTools
 
 pytestmark = pytest.mark.anyio
@@ -125,7 +126,8 @@ def test_exponential_graph_stops():
 @pytest.fixture
 def tools():
     async def run_query(q):
-        return None
+        assert '"root_keys"' in q
+        return {"root_keys": [S, P, C, F], "sections": []}
     t = SeafTools(run_query)
     t._relations = relmap((S, "stakeholders.name", P), (P, "responsible_for", F),
                           (C, "unrelated", "seaf.company.ba.products"))
@@ -149,3 +151,93 @@ async def test_handler_unknown_and_same_sections(tools):
     assert "не найден" in out["error"] and P in out["known_sections"]
     out = await tools.find_relation_paths({"start_section": S, "end_section": S})
     assert "совпадают" in out["error"]
+
+
+def test_all_lengths_are_ordered_simple_and_via_is_an_allowlist():
+    g = build_section_graph(relmap((S, "a", P), (P, "b", C), (C, "c", F),
+                                   (P, "d", F), (S, "e", F)))
+    paths, truncated = find_paths(g, S, F, via=[C, P], max_steps=8, all_lengths=True)
+    assert not truncated
+    assert [[st["to_section"] for st in p] for p in paths] == [[F], [P, F], [P, C, F]]
+    paths, _ = find_paths(g, S, F, via=[P], max_steps=2, all_lengths=True)
+    assert [[st["to_section"] for st in p] for p in paths] == [[F], [P, F]]
+    paths, _ = find_paths(g, S, F, via=[C, P], max_steps=1, all_lengths=True)
+    assert [[st["to_section"] for st in p] for p in paths] == [[F]]
+
+
+def test_all_lengths_stops_at_path_limit():
+    g = build_section_graph(relmap((S, "direct", F), (P, "finish", F),
+                                   *((S, f"path{i}", P) for i in range(MAX_PATHS + 1))))
+    paths, truncated = find_paths(g, S, F, max_steps=8, all_lengths=True)
+    assert truncated and [len(p) for p in paths] == [1] + [2] * (MAX_PATHS - 1)
+
+
+def test_hub_thresholds_count_distinct_sections_and_ignore_self_only_fields():
+    sections = [f"s{i}" for i in range(HUB_FIELD_MIN_SECTIONS)]
+    targets = [f"t{i}" for i in range(GENERIC_FIELD_MIN_TARGETS)]
+    rels = relmap(*((section, "is_part_of", section) for section in sections),
+                  *((section, "common", "other") for section in sections),
+                  *((section, "almost_common", "other") for section in sections[:-1]),
+                  *((S, "broad", target) for target in targets),
+                  *((S, "almost_broad", target) for target in targets[:-1]),
+                  (S, "almost_broad", targets[0]), (sections[0], "almost_common", "different"),
+                  (P, "broad", C))
+    assert generic_fields(rels) == [
+        *({"section": section, "field": "common", "targets": 1, "reason": "sections"} for section in sections),
+        {"section": S, "field": "broad", "targets": GENERIC_FIELD_MIN_TARGETS, "reason": "targets"},
+    ]
+
+
+def test_parallel_schema_occurrences_keep_one_versioned_step_in_both_directions():
+    rels = relmap((S, "pair.metric_ref", P))
+    rels[S].append({**rels[S][0], "versioned": True})
+    graph = build_section_graph(rels)
+    for start, end, direction in ((S, P, "out"), (P, S, "in")):
+        paths, truncated = find_paths(graph, start, end)
+        assert not truncated
+        assert paths == [[{"from_section": start, "field": "pair.metric_ref", "to_section": end,
+                           "direction": direction, "versioned": True}]]
+
+
+@pytest.mark.parametrize("max_steps", [0, 9, True, "6", 1.5, None])
+async def test_handler_invalid_step_limit(tools, max_steps):
+    out = await tools.find_relation_paths({"start_section": S, "end_section": F, "max_steps": max_steps})
+    assert "от 1 до 8" in out["error"] and "max_steps" in out["hint"]
+
+
+@pytest.mark.parametrize("all_lengths", [False, True])
+async def test_handler_preserves_truncation_before_first_route(tools, all_lengths):
+    # The destination is outside a dense component: no path cap can fire,
+    # but the real expansion cap cuts the search short.
+    sections = [S, *(f"dense{i}" for i in range(12))]
+    tools._relations = relmap(*((src, "join", target) for i, src in enumerate(sections)
+                                for target in sections[i + 1:]), (C, "ref", F))
+    out = await tools.find_relation_paths({"start_section": S, "end_section": F,
+                                           "max_steps": 8, "all_lengths": all_lengths})
+    assert out["paths"] == [] and out["truncated"] is True
+    assert "лимит" in out["hint"]
+
+
+async def test_core_only_hub_path_matches_legacy_response(tools):
+    targets = [F, *(f"t{i}" for i in range(GENERIC_FIELD_MIN_TARGETS))]
+    tools._relations = relmap(*((S, "broad", target) for target in targets))
+    assert await tools.find_relation_paths({"start_section": S, "end_section": F}) == {
+        "paths": [[{"from_section": S, "field": "broad", "to_section": F, "direction": "out"}]],
+        "count": 1,
+        "note": "JOIN не выполняется: используйте поля шагов, чтобы составить "
+                "запрос (см. find_jsonata_examples → relations.*)",
+    }
+
+
+async def test_handler_integral_json_float_is_accepted(tools):
+    out = await tools.find_relation_paths({"start_section": S, "end_section": F, "max_steps": 2.0})
+    assert [len(p) for p in out["paths"]] == [2]
+
+
+async def test_handler_unknown_section_does_not_require_a_catalog(tools):
+    async def unavailable_catalog(q):
+        pytest.fail(f"Unknown sections should not need a catalog query: {q}")
+
+    tools.run_query = unavailable_catalog
+    out = await tools.find_relation_paths({"start_section": S, "end_section": "unknown"})
+    assert "не найден" in out["error"] and F in out["known_sections"]

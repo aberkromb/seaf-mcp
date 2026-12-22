@@ -36,6 +36,8 @@ ALLOWED_DIFFERENCES: set[tuple[str, tuple[str | int | None, ...]]] = {
     ("get_relations", ("outgoing", None, "items", None, "ambiguous")),
     ("get_relations", ("incoming", None, "items", None, "refs")),
     ("get_relations", ("incoming", None, "target_section")),
+    # M04: schema-level version marker, not a change to the route itself.
+    ("find_relation_paths", ("paths", None, None, "versioned")),
 }
 # M03 also permits section-aware grouping/filtering of links, exercised below.
 # Do not exempt whole groups or outgoing target_section from the baseline;
