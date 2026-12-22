@@ -13,7 +13,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from seaf_mcp.errors import PortalError
 from seaf_mcp.seaf_tools import (
-    BUSINESS_PREFIX, BUSINESS_SECTION_PARTS, SECTION_DESCRIPTIONS, SeafTools,
+    BUSINESS_PREFIX, BUSINESS_SECTION_PARTS, SECTION_DESCRIPTIONS, VERSIONED_SECTIONS,
+    VERSION_REF_TARGETS, SeafTools,
     extract_relations, lit, load_guide, outgoing_links, values_at,
 )
 
@@ -153,6 +154,75 @@ async def test_get_relations_filters_and_limit():
     assert out["outgoing"] == [] and out["incoming"][0]["count"] == 1
     out = await SeafTools(FakePortal()).get_relations({"id": "sys1", "field": "nope"})
     assert out["outgoing"] == [] and out["incoming"] == []
+
+
+@pytest.mark.parametrize("requested", [None, "1", "latest", 1.5, True, [], {}])
+async def test_get_entity_rejects_invalid_version_before_reading(requested):
+    portal = FakePortal()
+    result = await SeafTools(portal).get_entity({"id": "example.metric", "version": requested})
+    assert "error" in result and portal.queries == []
+
+
+async def test_get_entity_survives_unavailable_schema(caplog):
+    entity = {"title": "Example", "metadata": {"metric_ref": "example.metric"}, "version": 2}
+    row = {"section": "seaf.company.systems", "entity": entity}
+    schema_queries = 0
+
+    async def portal(q):
+        nonlocal schema_queries
+        if q == "$manifestschema()":
+            schema_queries += 1
+            if schema_queries == 1:
+                raise PortalError(status=503, message="schema unavailable")
+            return SCHEMA
+        assert q.startswith('$id:="example.system";')
+        return row
+
+    args = {"id": "example.system"}
+    tools = SeafTools(portal)
+    assert await tools.get_entity(args) == {**args, **row}
+    all_versions = await tools.get_entity({**args, "version": "all"})
+    assert all_versions.pop("note") and all_versions == {**args, **row}
+    assert schema_queries == 0
+
+    # Pair-shaped custom data is not necessarily a link. Do not lose the
+    # original entity on a failed optional schema lookup or cache the failure.
+    entity["metadata"]["version"] = 2
+    assert await tools.get_entity(args) == {**args, **row}
+    assert schema_queries == 1 and "schema unavailable" in caplog.text
+    assert await tools.get_entity(args) == {**args, **row}
+    assert schema_queries == 2
+
+
+def test_get_entity_version_argument_schema():
+    definition = next(d for d in SeafTools(FakePortal()).definitions() if d["name"] == "get_entity")
+    schema = definition["inputSchema"]
+    assert schema["required"] == ["id"]
+    assert schema["properties"]["version"]["anyOf"] == [
+        {"type": "integer"}, {"type": "string", "enum": ["all"]},
+    ]
+
+
+@pytest.mark.parametrize("versions", [[], None, [{"version": "1"}, {"version": True}, None]])
+async def test_get_entity_without_available_versions(versions):
+    section = BUSINESS_PREFIX + "effect_calcs"
+    entity = {"title": "Example"}
+    if versions is not None:
+        entity["versions"] = versions
+
+    async def portal(q):
+        if q == "$manifestschema()":
+            return {}
+        assert q.startswith('$id:="example.calc";')
+        return {"section": section, "entity": entity}
+
+    tools = SeafTools(portal)
+    args = {"id": "example.calc"}
+    assert await tools.get_entity(args) == {**args, "section": section, "entity": {"title": "Example"},
+                                            "versions_available": [], "latest": None}
+    missing = await tools.get_entity({**args, "version": 1})
+    assert set(missing) == {"error", "versions_available"} and missing["versions_available"] == []
+    assert await tools.get_entity({**args, "version": "all"}) == {**args, "section": section, "entity": entity}
 
 
 async def test_list_entities():
@@ -333,6 +403,17 @@ def test_business_parts_match_registry():
     assert BUSINESS_SECTION_PARTS == {
         f"{namespace}.{entity['name']}": titles[entity["part"]] for entity in registry["entities"]
     }
+
+
+@pytest.mark.skipif(not os.getenv("SEAF_METAMODEL_PATH"), reason="SEAF_METAMODEL_PATH not set")
+def test_versioned_sections_and_keys_match_registry():
+    path = Path(os.environ["SEAF_METAMODEL_PATH"]) / "docs" / "business-module" / "registry.yaml"
+    registry = yaml.safe_load(path.read_text("utf-8"))
+    namespace = registry["package"]["namespace"]
+    assert VERSIONED_SECTIONS == {
+        f"{namespace}.{entity['name']}" for entity in registry["entities"] if entity["versioned"]
+    }
+    assert VERSION_REF_TARGETS == {key: f"{namespace}.{name}" for key, name in registry["version_refs"].items()}
 
 
 def test_map_keys_follow_patterns_and_exclude_declared_properties():
