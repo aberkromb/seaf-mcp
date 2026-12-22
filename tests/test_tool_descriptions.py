@@ -89,3 +89,20 @@ async def test_list_problems_describes_coverage_and_filtered_zero():
     assert set(args) == {"group", "rule_id", "object_id", "mode", "include_empty", "limit"}
     assert args["mode"]["enum"] == ["Пробел", "Условие допуска", "Нарушение"]
     assert args["include_empty"]["default"] is False and args["limit"]["default"] == 50
+
+
+async def test_business_question_describes_selector_parameters_and_followup():
+    t = next(tool for tool in await get_tools() if tool.name == "answer_business_question")
+    for marker in ("вариант", "эффект", "риск", "трасс", "answer", "unknown", "omitted",
+                   "get_entity", "get_relations"):
+        assert marker in t.description
+    assert t.inputSchema["required"] == ["question"]
+    args = t.inputSchema["properties"]
+    assert set(args) == {"question", "change", "system", "date"}
+    assert args["question"]["anyOf"] == [
+        {"type": "integer", "minimum": 1, "maximum": 14}, {"type": "string", "enum": ["all"]},
+    ]
+    assert "13 — Что разбор изменил; что осталось без разбора" in args["question"]["description"]
+    assert "1–13" in args["change"]["description"]
+    assert "seaf.company.systems" in args["system"]["description"]
+    assert "дата правил портала" in args["date"]["description"]

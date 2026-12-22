@@ -1,0 +1,98 @@
+{
+  "q01": {
+    "answer_contains": ["demo.goal.smb_regions", "demo.target.smb_regions", "demo.metric.revenue", "demo.mlink.self_checkout_conversion", "Гипотеза", "Определение", "Подтверждено", "Допущение", "demo.evidence.smb_monthly.e2"],
+    "unknown_contains": ["demo.mlink.entry_barrier_conversion", "demo.role.smb_researcher"]
+  },
+  "q02": {
+    "answer_contains": ["demo.client.smb", "demo.stage.choose", "demo.stage.pay", "demo.vs.biz_leads", "demo_city_06"],
+    "answer_objects": [
+      {"value": 38000}
+    ]
+  },
+  "q03": {
+    "answer_contains": ["demo.ve.biz_platform", "demo.ve.user_platform", "demo.client.smb", "demo.client.users", "Лучше", "Без изменений", "demo.metric.leads_per_payer", "demo.metric.churn_monthly", "demo.metric.search_quality"]
+  },
+  "q04": {
+    "answer_contains": ["demo.cap.smb_sales", "demo.process.smb_sales", "demo.role.smb_sales_manager", "demo.role.cabinet_product_head"],
+    "answer_objects": [
+      {"id": "demo.cap.self_checkout", "assessment": {"current_level": 1, "target_level": 3}}
+    ]
+  },
+  "q05": {
+    "answer_contains": ["demo.obl.offer_promo", "demo.obl.annual_contracts", "demo.obl.ad_labeling", "demo.obl.fair_search", "demo.rule.subscription_cancel", "demo.role.product_lawyer", "demo.role.offer_owner", "Нарушений нет"]
+  },
+  "q06": {
+    "answer_objects": [
+      {"code": "V0", "kind": "Ничего не делать"},
+      {"code": "V1", "status": "Выбран"},
+      {"code": "V2", "kind": "Без ИТ"},
+      {"code": "V3"},
+      {"code": "V4", "status": "Отклонён"}
+    ]
+  },
+  "q07": {
+    "answer_contains": ["demo.app_system.cabinet", "demo.app_system.billing", "demo.ka.smb_subscription", "changed_app_objects", "demo.activity.smb_subscription"],
+    "answer_objects": [
+      {"version": "1.0"}
+    ]
+  },
+  "q08": {
+    "unknown_contains": ["Класс сравнения", "demo.role.monetization_analyst"],
+    "answer_objects": [
+      {"effect": {"basis": "Экспертная оценка", "range": {"min": 8, "max": 15}}},
+      {"calculation": {"id": "demo.calc.smb_monthly.c1"}, "result": {"difference": {"min": 114, "max": 190}}}
+    ]
+  },
+  "q09": {
+    "answer_contains": ["Подтверждено", "Опровергнуто"],
+    "answer_objects": [
+      {"code": "A1"},
+      {"code": "A2", "priority": 1, "uncertainty": "Высокая", "fact_status": "Опровергнуто"},
+      {"code": "A3"},
+      {"code": "A4"},
+      {"code": "A5", "priority": 1, "uncertainty": "Низкая", "fact_status": "Подтверждено"},
+      {"code": "A6"}
+    ]
+  },
+  "q10": {
+    "answer_contains": ["Дорого обратимо", "4–6 недель", "6–12 месяцев"],
+    "unknown_objects": [
+      {"what": "Затраты на ИТ-часть в кабинете и биллинге", "investigator": "demo.role.architect"},
+      {"what": "Стоимость владения и затраты на запуск", "investigator": "demo.role.finance"},
+      {"what": "Пересмотр мотивации менеджеров", "investigator": "demo.role.smb_sales_head"}
+    ]
+  },
+  "q11": {
+    "answer_contains": ["demo.change.ranking_v5", "Показатель", "Перенос", "demo.change.crm_migration", "Роль или процесс"],
+    "unknown_contains": ["demo.change.crm_migration", "demo.role.smb_sales_head"]
+  },
+  "q12": {
+    "answer_contains": ["Результат изменился", "W6", "+4% при прогнозе +5–8%", "Низкая", "demo.metric.churn_monthly", "Защитный порог нарушен"],
+    "answer_objects": [
+      {"guardrails_ok": false}
+    ]
+  },
+  "q13": {
+    "answer_contains": ["demo.assumption.smb_monthly.a2", "Опровергает", "Срок не наступил"],
+    "unknown_contains": ["demo.evidence.smb_monthly.e3", "demo.evidence.smb_monthly.e4"],
+    "answer_objects": [
+      {"code": "E1"},
+      {"code": "E2"},
+      {"code": "E3"},
+      {"code": "E4"},
+      {"code": "E5"},
+      {"code": "E6"},
+      {"code": "E7"},
+      {"code": "E8"},
+      {"code": "E9"},
+      {"assumption_status": "Опровергнуто"},
+      {"window": "W12"}
+    ]
+  },
+  "q14": {
+    "answer_contains": ["demo.app_system.billing", "demo.pc.subscribe_in_cabinet", "demo.cap.self_checkout", "demo.stage.pay", "demo.metric.conversion", "demo.metric.new_payers", "demo.metric.payers", "demo.target.smb_regions", "demo.goal.smb_regions", "demo_city_06", "2027.06.30"],
+    "answer_objects": [
+      {"id": "demo.metric.revenue", "title": "Выручка МСБ", "fact_status": "Подтверждено", "version": 2}
+    ]
+  }
+}

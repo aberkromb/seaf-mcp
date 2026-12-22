@@ -1,0 +1,101 @@
+[
+  {
+    "question": 1,
+    "title": "Цель и путь от рычага до целевого показателя",
+    "required": [
+      "change"
+    ]
+  },
+  {
+    "question": 2,
+    "title": "Чьё поведение, на какой стадии, в каком охвате",
+    "required": [
+      "change"
+    ]
+  },
+  {
+    "question": 3,
+    "title": "Что меняется в обмене для каждой стороны",
+    "required": [
+      "change"
+    ]
+  },
+  {
+    "question": 4,
+    "title": "Способности, процессы, роли, их состояние и владельцы",
+    "required": [
+      "change"
+    ]
+  },
+  {
+    "question": 5,
+    "title": "Правила и обязательства, кто подтверждает",
+    "required": [
+      "change"
+    ]
+  },
+  {
+    "question": 6,
+    "title": "Какие варианты рассмотрены",
+    "required": [
+      "change"
+    ]
+  },
+  {
+    "question": 7,
+    "title": "Какие системы SEAF затронуты и в какой версии КА",
+    "required": [
+      "change"
+    ]
+  },
+  {
+    "question": 8,
+    "title": "Ожидаемый эффект и сопоставимость с прошлым",
+    "required": [
+      "change"
+    ]
+  },
+  {
+    "question": 9,
+    "title": "Допущения и порядок проверки",
+    "required": [
+      "change"
+    ]
+  },
+  {
+    "question": 10,
+    "title": "Стоимость, время, обратимость",
+    "required": [
+      "change"
+    ]
+  },
+  {
+    "question": 11,
+    "title": "С чем изменение пересекается",
+    "required": [
+      "change"
+    ]
+  },
+  {
+    "question": 12,
+    "title": "Достигнутая ступень лестницы фактов",
+    "required": [
+      "change"
+    ]
+  },
+  {
+    "question": 13,
+    "title": "Что разбор изменил; что осталось без разбора",
+    "required": [
+      "change"
+    ]
+  },
+  {
+    "question": 14,
+    "title": "Чему служит система SEAF на дату и в каком охвате",
+    "required": [
+      "system",
+      "date"
+    ]
+  }
+]

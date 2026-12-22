@@ -1,7 +1,7 @@
 """High-level SEAF tools backed by the portal API.
 
-User input is always embedded as a JSON string literal (json.dumps), which is
-also a valid JSONata string literal, so it cannot alter the query structure.
+User input is passed via $params or encoded as JSONata literals (json.dumps),
+so it cannot alter the query structure.
 """
 
 import asyncio
@@ -10,9 +10,10 @@ import logging
 import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from datetime import datetime
 from functools import lru_cache
 from importlib import resources
-from typing import Any, Awaitable, Callable, TypedDict
+from typing import Any, Awaitable, Callable, Protocol, TypedDict
 
 from .describe_query import build_analyze_query
 from .errors import RestClientError, RestTimeoutError
@@ -28,6 +29,20 @@ logger = logging.getLogger(__name__)
 SECTION_PREFIX = "seaf.company."
 BUSINESS_PREFIX = f"{SECTION_PREFIX}business."
 GUIDE_URI = "seaf://metamodel-guide"
+
+BUSINESS_DATE_RE = re.compile(
+    r"([0-9]{4})(?:Q[1-4]|\.([0-9]{2})\.([0-9]{2})(?: ([0-9]{2}):([0-9]{2}):([0-9]{2}))?)?")
+BUSINESS_TARGETS_QUERY = (
+    '{"change_exists": $not($exists($params.change)) or '
+    '$exists($lookup($."seaf.company.business.changes", $params.change)), '
+    '"system_exists": $not($exists($params.system)) or '
+    '$exists($lookup($."seaf.company.systems", $params.system))}'
+)
+BUSINESS_QUESTION_BINDINGS = (
+    '$change := $params.change; $system := $params.system; $date := $params.date; '
+    '$objects := $parsesource({"source": "seaf.ds.objects"}); '
+    '$assert($type($objects) = "object", "seaf.ds.objects: ожидался объект");\n'
+)
 
 DATASET_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 DATASET_ID_MAX_LEN = 200
@@ -138,6 +153,123 @@ def load_guide() -> str:
 def load_cookbook() -> list[dict]:
     return json.loads(
         resources.files("seaf_mcp").joinpath("data/jsonata_cookbook.json").read_text("utf-8"))
+
+
+def _business_question_file(name: str):
+    return resources.files("seaf_mcp").joinpath("data", "business_questions", name)
+
+
+class _BusinessQuestion(TypedDict):
+    question: int
+    title: str
+    required: list[str]
+
+
+@lru_cache(maxsize=1)
+def _business_question_specs() -> dict[int, _BusinessQuestion]:
+    return {row["question"]: row for row in
+            json.loads(_business_question_file("questions.json").read_text(encoding="utf-8"))}
+
+
+def _valid_business_date(value: Any) -> bool:
+    if not isinstance(value, str):
+        year = _integer_version(value)
+        return year is not None and 1000 <= year <= 9999
+    match = BUSINESS_DATE_RE.fullmatch(value)
+    if match is None:
+        return False
+    year, month, day, hour, minute, second = match.groups()
+    try:
+        datetime(int(year), int(month or "1"), int(day or "1"),
+                 int(hour or "0"), int(minute or "0"), int(second or "0"))
+    except ValueError:
+        return False
+    return True
+
+
+def _compact_json(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+
+def _omit_business_fields(row: dict, *fields: str) -> tuple[dict, str]:
+    short = {key: value for key, value in row.items() if key not in fields}
+    short["omitted"] = f"вызовите answer_business_question(question={row['question']})"
+    for field in fields:
+        short[f"{field}_count"] = len(row[field])
+    return short, _compact_json(short)
+
+
+def _fit_business_batch(result: list[dict], max_chars: int) -> str | None:
+    rows = list(result)
+    chunks = [_compact_json(row) for row in rows]
+    size = 2 + max(0, len(chunks) - 1) + sum(map(len, chunks))
+    # Prefer answer omissions, then unknown omissions. Only revisit answers
+    # once an unknown omission has paid for the hint, and consider a joint
+    # omission last when neither field saves space on its own.
+    for fields in (("answer",), ("unknown",), ("answer",), ("answer", "unknown")):
+        if size <= max_chars:
+            break
+        candidates = []
+        for index, row in enumerate(rows):
+            if not all(field in row for field in fields):
+                continue
+            short, chunk = _omit_business_fields(row, *fields)
+            saved = len(chunks[index]) - len(chunk)
+            if saved > 0:
+                candidates.append((saved, index, short, chunk))
+        for saved, index, short, chunk in sorted(candidates, key=lambda candidate: -candidate[0]):
+            rows[index], chunks[index] = short, chunk
+            size -= saved
+            if size <= max_chars:
+                break
+    return "[" + ",".join(chunks) + "]" if size <= max_chars else None
+
+
+def _format_business_result(result: list[dict] | dict, max_chars: int, *, batch: bool) -> str:
+    if max_chars and isinstance(result, list):
+        text = _fit_business_batch(result, max_chars)
+        if text is not None:
+            return text
+    else:
+        text = _compact_json(result)
+        if not max_chars or len(text) <= max_chars:
+            return text
+    summary = {}
+    if isinstance(result, dict) and "question" in result:
+        summary = {"question": result["question"], "title": result["title"]}
+    return _compact_json({**summary, "error": "Ответ не помещается в MAX_RESPONSE_CHARS",
+                          "hint": "вызывайте вопросы по одному" if batch else "увеличьте MAX_RESPONSE_CHARS"})
+
+
+def _business_answer_parts(value: Any, question: int) -> dict:
+    def nonblank(item: Any) -> bool:
+        return isinstance(item, str) and bool(item.strip())
+
+    if value is None:
+        raise ValueError("пустой ответ без unknown")
+    if (not isinstance(value, dict) or not nonblank(value.get("question"))
+            or not isinstance(value.get("answer"), list)
+            or not all(nonblank(item) or isinstance(item, dict) for item in value["answer"])
+            or not isinstance(value.get("unknown"), list)
+            or not all(isinstance(item, dict) and nonblank(item.get("what")) and nonblank(item.get("investigator"))
+                       for item in value["unknown"])):
+        raise ValueError("неверный формат ответа портала: ожидались question, answer[] и unknown[] с what и investigator")
+    if not value["answer"] and not value["unknown"]:
+        raise ValueError("пустой ответ без unknown")
+    if question == 14:
+        answer = value["answer"]
+        trace = answer[0] if len(answer) == 1 else None
+        if (not isinstance(trace, dict) or not isinstance(trace.get("system"), dict)
+                or not nonblank(trace["system"].get("id")) or not nonblank(trace.get("date"))
+                or not isinstance(trace.get("paths"), list) or not nonblank(trace.get("note"))):
+            raise ValueError("неверный формат трассы: ожидались system, date, paths[] и note")
+    # For example, Python's JSON decoder represents 1e400 as float('inf').
+    # Report an error for this question rather than emitting non-JSON Infinity.
+    try:
+        _compact_json(value)
+    except ValueError as exc:
+        raise ValueError("неверное представление числа в ответе портала") from exc
+    return {"answer": value["answer"], "unknown": value["unknown"]}
 
 
 def _normalize_words(text: str) -> list[str]:
@@ -373,7 +505,10 @@ def _version_pairs(entity: Any, rels: Iterable[Relation]) -> Iterator[tuple[str,
 # Tools
 # --------------------------------------------------------------------------
 
-RunQuery = Callable[[str], Awaitable[Any]]
+class RunQuery(Protocol):
+    async def __call__(self, query: str, params: dict[str, Any] | None = None) -> Any: ...
+
+
 RunDataset = Callable[[str, dict[str, Any] | None], Awaitable[Any]]
 RunDatasetInline = Callable[[str | dict, str, dict[str, Any] | None], Awaitable[Any]]
 ReadProblems = Callable[[], Awaitable[list[dict[str, Any]]]]
@@ -443,7 +578,9 @@ class SeafTools:
                 data = await self.run_query(q)
                 if (not isinstance(data, dict) or not isinstance(data.get("root_keys"), list)
                         or not all(isinstance(key, str) for key in data["root_keys"])
-                        or not isinstance(data.get("sections"), list)):
+                        or not isinstance(data.get("sections"), list)
+                        or not all(isinstance(row, dict) and isinstance(row.get("section"), str)
+                                   for row in data["sections"])):
                     raise ValueError("Invalid section catalog response from portal")
                 sections = {}
                 for row in data["sections"]:
@@ -892,6 +1029,63 @@ class SeafTools:
                              "HTTP 200 with an empty body. Check field names and filters."}
         return result
 
+    async def answer_business_question(self, args: dict) -> str:
+        question = args.get("question")
+        result = await self._answer_business_questions(question, args)
+        return _format_business_result(result, self.max_chars, batch=question == "all")
+
+    async def _answer_business_questions(self, question: Any, args: dict) -> dict | list[dict]:
+        specs = _business_question_specs()
+        batch = question == "all"
+        number = _integer_version(question)
+        if not batch and number not in specs:
+            return {"error": 'question: укажите число от 1 до 14 или "all"'}
+
+        selected = list(specs.values()) if batch else [specs[number]]
+        required = specs[1]["required"] if batch else selected[0]["required"]
+        for key in required:
+            if key not in args:
+                return {"error": f"Обязательный параметр: {key}"}
+        params = {key: args[key] for key in ("change", "system", "date") if key in args}
+        for key in ("change", "system"):
+            if key in params and (not isinstance(params[key], str) or not params[key].strip()):
+                return {"error": f"{key}: укажите непустой ID"}
+        if "date" in params and not _valid_business_date(params["date"]):
+            return {"error": "date: укажите существующую дату в формате YYYY, YYYYQN (N от 1 до 4), "
+                             "YYYY.MM.DD или YYYY.MM.DD HH:MM:SS"}
+
+        # A single request checks all relevant IDs before any questions run.
+        targets = {key: params[key] for key in ("change", "system") if key in params
+                   and (key == "system" or key in required)}
+        try:
+            if not await self.has_business_module():
+                return {"error": "Бизнес-модуль не подключён: нет разделов seaf.company.business.*"}
+            exists = await self.run_query(BUSINESS_TARGETS_QUERY, params=targets)
+            if not isinstance(exists, dict) or any(type(exists.get(f"{key}_exists")) is not bool for key in targets):
+                raise ValueError("ожидались признаки наличия change и system")
+        except (RestClientError, ValueError) as exc:
+            return {"error": f"Не удалось проверить модель портала: {exc}"}
+        for key, entity_id in targets.items():
+            if not exists[f"{key}_exists"]:
+                section = "seaf.company.business.changes" if key == "change" else "seaf.company.systems"
+                return {"error": f"{key} {entity_id!r} не найден в {section}"}
+
+        rows = []
+        for spec in selected:
+            index = spec["question"]
+            row = {"question": index, "title": spec["title"]}
+            if batch and index == 14 and any(key not in params for key in spec["required"]):
+                row["skipped"] = "нужны system и date"
+            else:
+                try:
+                    expr = _business_question_file(f"q{index:02}.jsonata").read_text(encoding="utf-8")
+                    answer = await self.run_query(f"{BUSINESS_QUESTION_BINDINGS}({expr}\n)", params=params)
+                    row.update(_business_answer_parts(answer, index))
+                except Exception as exc:
+                    row["error"] = str(exc) or type(exc).__name__
+            rows.append(row)
+        return rows if batch else rows[0]
+
     async def list_problems(self, args: dict) -> dict:
         limit = _integer_version(args.get("limit", DEFAULT_PROBLEM_LIMIT))
         if limit is None or limit < 0:
@@ -1100,6 +1294,26 @@ class SeafTools:
                  "query_goal": {"type": "string",
                                 "description": "Зачем нужен запрос (опционально, для контекста)"},
              }, ["query"])},
+            {"name": "answer_business_question", "title": "Ответ на бизнес-вопрос",
+             "handler": self.answer_business_question,
+             "description": "Когда вызывать: нужен проверенный ответ об изменении, его вариантах, эффекте, "
+                            "рисках или трассе системы к цели на дату. Возвращает {question, title, answer, unknown}; "
+                            "для 'all' — массив ответов, ошибок или пропусков отдельных вопросов. "
+                            "Если ответ сокращён (omitted), вызовите соответствующий вопрос отдельно. "
+                            "Если и он не помещается, ответ подскажет увеличить MAX_RESPONSE_CHARS. "
+                            "Дальше: get_entity или get_relations по ID из ответа.",
+             "inputSchema": schema({
+                 "question": {"anyOf": [{"type": "integer", "minimum": 1, "maximum": 14},
+                                        {"type": "string", "enum": ["all"]}],
+                              "description": "Номер вопроса или 'all': " + "; ".join(
+                                  f"{row['question']} — {row['title']}" for row in _business_question_specs().values())},
+                 "change": {**id_prop, "description": "ID изменения, обязателен для вопросов 1–13 и 'all'."},
+                 "system": {**id_prop, "description": "ID системы в seaf.company.systems, обязателен для 14."},
+                 "date": {"anyOf": [{"type": "string"}, {"type": "integer", "minimum": 1000, "maximum": 9999}],
+                          "description": "Дата среза: YYYY, YYYYQN, YYYY.MM.DD, YYYY.MM.DD HH:MM:SS. "
+                                         "Обязательна для 14; для 13 по умолчанию берётся дата правил портала. "
+                                         "В режиме 'all' вопрос 14 выполняется только с system и date."},
+             }, ["question"])},
             {"name": "list_problems", "title": "Проблемы валидации", "handler": self.list_problems,
              "description": "Когда вызывать: нужны проблемы, найденные валидаторами портала, в том числе "
                             "без бизнес-модуля. Возвращает summary по валидаторам и total после фильтров, "

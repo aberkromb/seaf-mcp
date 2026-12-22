@@ -1,0 +1,21 @@
+(
+  $obj := function($id) { $exists($id) ? $lookup($objects, $id) };
+  $label := function($id) { $exists($id) ? {"id": $id, "title": $obj($id).title ?? $id} };
+  $ch := $lookup($."seaf.company.business.changes" ?? {}, $change ?? "");
+  /* При равной дате берём последнюю запись журнала решений. */
+  $decision := $ch.decisions#$i^(>$seaf_company_fn_business_date_start(date), >$i)[0];
+  $chosen := $decision.chosen;
+  $opt := $obj($chosen.option_ref);
+  $v := $opt.change_ref = $change
+    ? $seaf_company_fn_business_find_version([$opt.versions], $chosen.version);
+  $assumptions := [$v.assumptions.(
+    $a := $obj(assumption_ref);
+    {"id": assumption_ref, "title": $a.title, "code": $a.code, "priority": $a.priority,
+     "uncertainty": $a.uncertainty, "fact_status": $a.fact_status, "investigator": $label($a.investigator),
+     "statement": $a.statement, "check": $a.check, "result": $a.result, "impact": impact,
+     "about": [$a.about_refs.$label($)]}
+  )^(priority, code, id)];
+  {"question": "Допущения и порядок проверки", "answer": $assumptions,
+   "unknown": [$distinct([$assumptions.id, $assumptions.about.id])[$obj($).fact_status = "Неизвестно"].{
+      "what": $label($).title & " (" & $ & ")", "investigator": $obj($).investigator}]}
+)
