@@ -1,7 +1,9 @@
 """Tests for tool descriptions."""
 
 import os
+import re
 import sys
+from pathlib import Path
 
 import pytest
 from mcp.types import ListToolsRequest
@@ -50,6 +52,14 @@ async def test_every_description_has_trigger_and_next_step():
     for t in tools:
         assert TRIGGER_MARKER in t.description, t.name
         assert NEXT_STEP_MARKER in t.description, t.name
+
+
+async def test_every_tool_is_listed_in_readme():
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+    section = readme.split("## Доступные tools\n", 1)[1].split("\n## ", 1)[0]
+    names = set(re.findall(r"^\| `([a-z0-9_]+)` \|", section, re.MULTILINE))
+    missing = sorted({t.name for t in await get_tools()} - names)
+    assert not missing, f"Tools missing from README.md: {', '.join(missing)}"
 
 
 async def test_paired_tools_cross_reference():
