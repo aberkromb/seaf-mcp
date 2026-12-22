@@ -2,6 +2,8 @@
 
 MCP-сервер для доступа к SEAF ArchTool REST API через протокол Model Context Protocol.
 
+Версия: **0.2.0**.
+
 ## Быстрый старт
 
 ```bash
