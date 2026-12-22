@@ -1,6 +1,7 @@
 """M03 against the public M01 fixtures and synthetic edge cases (no network)."""
 
 import json
+from collections import Counter
 from pathlib import Path
 import sys
 
@@ -255,3 +256,89 @@ async def test_targets_are_bound_to_the_matched_route():
     assert {g["target_section"]: [i["id"] for i in g["items"]] for g in inc["incoming"]} == {
         services: ["a"], people: ["b"], systems: ["b"],
     }
+
+
+SYSTEMS = "seaf.company.systems"
+GOALS = "seaf.company.change.goals"
+JOIN_ARGS = {"start_section": SYSTEMS, "end_section": GOALS}
+JOIN_VIA = [BUSINESS_PREFIX + name for name in (
+    "product_capabilities", "capabilities", "value_stages", "metrics", "targets",
+)]
+
+
+async def test_join_paths_find_longer_route_with_versioned_step(demo):
+    tools = SeafTools(demo)
+    shortest = await tools.find_relation_paths({**JOIN_ARGS, "via_sections": JOIN_VIA})
+    assert [len(p) for p in shortest["paths"]] == [4]
+    assert "all_lengths" in shortest["hint"] and "via_sections" in shortest["hint"]
+    step_limited = await tools.find_relation_paths({**JOIN_ARGS, "via_sections": JOIN_VIA, "max_steps": 4})
+    assert step_limited["paths"] == shortest["paths"]
+    assert all(option in step_limited["hint"] for option in ("all_lengths", "via_sections", "max_steps"))
+    result = await tools.find_relation_paths({**JOIN_ARGS, "via_sections": JOIN_VIA,
+                                              "max_steps": 8, "all_lengths": True})
+    assert result["count"] == 3 and "truncated" not in result
+    assert [len(p) for p in result["paths"]] == [4, 5, 6]
+    assert result["paths"][-1] == [
+        {"from_section": src, "field": field, "to_section": dst, "direction": direction, **metadata}
+        for src, dst, (field, direction, metadata) in zip([SYSTEMS, *JOIN_VIA], [*JOIN_VIA, GOALS], [
+            ("realized_by.system_ref", "in", {}),
+            ("realized_by.product_capability_refs", "in", {}),
+            ("enabled_by_refs", "in", {}),
+            ("observed_on_refs", "in", {}),
+            ("measured_by.metric_ref", "in", {"versioned": True}),
+            ("goal_ref", "out", {}),
+        ])
+    ]
+
+
+async def test_join_paths_exclude_both_kinds_of_hub_fields(demo):
+    tools = SeafTools(demo)
+    result = await tools.find_relation_paths({**JOIN_ARGS, "max_steps": 8, "all_lengths": True})
+    excluded = result["excluded_generic_fields"]
+    assert [(r["section"], r["field"], r["targets"]) for r in excluded if r["reason"] == "targets"] == [
+        (BUSINESS_PREFIX + "assumptions", "about_refs", 25),
+        (BUSINESS_PREFIX + "evidences", "subject.object_ref", 25),
+        (OPTION_SECTION, "versions.delta.ka.object_ref", 25),
+        (OPTION_SECTION, "versions.delta.object_ref", 25),
+    ]
+    assert Counter(r["field"] for r in excluded if r["reason"] == "sections") == {
+        "owner": 28, "confirmed_by": 23, "investigator": 23,
+    }
+    assert result["paths"] and {step["field"] for p in result["paths"] for step in p}.isdisjoint(
+        r["field"] for r in excluded)
+    empty = await tools.find_relation_paths({**JOIN_ARGS, "max_steps": 1})
+    assert empty["paths"] == [] and empty["excluded_generic_fields"] == excluded
+    assert all(option in empty["hint"] for option in ("include_generic", "all_lengths", "max_steps"))
+
+
+@pytest.mark.parametrize("section, fields", [
+    (BUSINESS_PREFIX + "assumptions", {"subject.assumption_ref"}),
+    (BUSINESS_PREFIX + "metric_links", {"subject.metric_link_ref"}),
+    (OPTION_SECTION, {"subject.delta.option_ref", "subject.combination.option_ref"}),
+])
+async def test_join_paths_keep_specific_evidence_fields(demo, section, fields):
+    result = await SeafTools(demo).find_relation_paths({
+        "start_section": BUSINESS_PREFIX + "evidences", "end_section": section,
+    })
+    assert fields <= {p[0]["field"] for p in result["paths"] if len(p) == 1}
+
+
+async def test_include_generic_matches_previous_shortest_paths_on_m03_map(demo):
+    result = await SeafTools(demo).find_relation_paths({**JOIN_ARGS, "include_generic": True, "all_lengths": False})
+    # Golden routes from the M03 BFS on this exact fixture, including order.
+    expected = [
+        (BUSINESS_PREFIX + "assumptions", "about_refs", "in", "about_refs", "out"),
+        ("seaf.company.people", "stakeholders.name", "out", "owner", "in"),
+        (BUSINESS_PREFIX + "evidences", "subject.object_ref", "in", "subject.object_ref", "out"),
+        (OPTION_SECTION, "versions.delta.ka.object_ref", "in", "versions.delta.ka.object_ref", "out"),
+        (OPTION_SECTION, "versions.delta.ka.object_ref", "in", "versions.delta.object_ref", "out"),
+        (OPTION_SECTION, "versions.delta.object_ref", "in", "versions.delta.ka.object_ref", "out"),
+        (OPTION_SECTION, "versions.delta.object_ref", "in", "versions.delta.object_ref", "out"),
+    ]
+    assert result["paths"] == [
+        [{"from_section": SYSTEMS, "field": first, "to_section": via, "direction": first_dir},
+         {"from_section": via, "field": second, "to_section": GOALS, "direction": second_dir}]
+        for via, first, first_dir, second, second_dir in expected
+    ]
+    assert result["count"] == len(expected)
+    assert "truncated" not in result and "excluded_generic_fields" not in result

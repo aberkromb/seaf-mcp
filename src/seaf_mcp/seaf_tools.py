@@ -17,7 +17,8 @@ from typing import Any, Awaitable, Callable, TypedDict
 from .describe_query import build_analyze_query
 from .jsonata_preflight import preflight
 from .metamodel_index import MetamodelIndex
-from .relation_paths import build_section_graph, find_paths
+from .relation_paths import (MAX_ALLOWED_STEPS, MAX_STEPS, build_section_graph,
+                             find_paths, generic_fields)
 
 logger = logging.getLogger(__name__)
 
@@ -582,28 +583,64 @@ class SeafTools:
     async def find_relation_paths(self, args: dict) -> Any:
         start, end = args.get("start_section"), args.get("end_section")
         via = args.get("via_sections") or []
-        relmap = await self.relations()
-        graph = build_section_graph(relmap)
-        known = sorted(graph)
+        max_steps = args.get("max_steps", MAX_STEPS)
+        # JSON Schema's integer type accepts integral floats (e.g. 6.0).
+        if isinstance(max_steps, float) and max_steps.is_integer():
+            max_steps = int(max_steps)
+        if type(max_steps) is not int or not 1 <= max_steps <= MAX_ALLOWED_STEPS:
+            return {"error": f"max_steps должен быть целым числом от 1 до {MAX_ALLOWED_STEPS}",
+                    "hint": f"Укажите max_steps в этом диапазоне или опустите его (по умолчанию {MAX_STEPS})."}
         if start == end:
             return {"error": "start_section и end_section совпадают: укажите два разных раздела"}
+        all_lengths = args.get("all_lengths", False)
+        include_generic = args.get("include_generic", False)
+        relmap = await self.relations()
+        known = {section for section, rels in relmap.items() if rels}
+        known.update(rel["target"] for rels in relmap.values() for rel in rels)
         for name, value in (("start_section", start), ("end_section", end)):
-            if value not in graph:
+            if value not in known:
                 return {"error": f"Раздел {value} не найден в карте связей ({name})",
-                        "known_sections": known}
-        paths, truncated = find_paths(graph, start, end, via)
-        if not paths:
-            neighbors = sorted({t for _, t, _ in graph.get(start, [])})
-            return {"paths": [],
-                    "hint": f"Пути до {end} не найдено (≤5 шагов"
-                            f"{', через ' + ', '.join(via) if via else ''}). "
-                            "Уточните запрос или снимите via_sections.",
-                    "start_neighbors": neighbors}
-        result = {"paths": paths, "count": len(paths),
-                  "note": "JOIN не выполняется: используйте поля шагов, чтобы составить "
-                          "запрос (см. find_jsonata_examples → relations.*)"}
+                        "known_sections": sorted(known)}
+
+        filter_generic = not include_generic and await self.has_business_module()
+        excluded = generic_fields(relmap) if filter_generic else []
+        graph = build_section_graph(relmap, {(row["section"], row["field"]) for row in excluded})
+        paths, truncated = find_paths(graph, start, end, via, max_steps=max_steps, all_lengths=all_lengths)
+        guidance = filter_generic or any(key in args for key in ("max_steps", "all_lengths", "include_generic"))
+        if paths:
+            result = {"paths": paths, "count": len(paths),
+                      "note": "JOIN не выполняется: используйте поля шагов, чтобы составить "
+                              "запрос (см. find_jsonata_examples → relations.*)"}
+            longest = len(paths[-1])
+            can_increase_steps = longest == max_steps < MAX_ALLOWED_STEPS
+            if guidance and (can_increase_steps or (longest < max_steps and (not all_lengths or truncated))):
+                hint = ("Для более длинных маршрутов задайте all_lengths=true и сузьте "
+                        "via_sections до нужных промежуточных разделов.")
+                if can_increase_steps:
+                    hint += f" Увеличьте max_steps (до {MAX_ALLOWED_STEPS})."
+                result["hint"] = hint
+        else:
+            neighbors = sorted({target for _, target, _, _ in graph[start]})
+            hint = (f"Пути до {end} не найдено (≤{max_steps} шагов"
+                    f"{', через ' + ', '.join(via) if via else ''}). "
+                    "Уточните запрос или снимите via_sections.")
+            if guidance:
+                options = []
+                if excluded:
+                    options.append("include_generic=true")
+                if not all_lengths:
+                    options.append("all_lengths=true с via_sections")
+                if max_steps < MAX_ALLOWED_STEPS:
+                    options.append(f"увеличить max_steps (до {MAX_ALLOWED_STEPS})")
+                if truncated:
+                    hint = "Поиск прерван по лимиту до первого маршрута. Сузьте via_sections."
+                elif options:
+                    hint += " Можно попробовать " + " или ".join(options) + "."
+            result = {"paths": [], "hint": hint, "start_neighbors": neighbors}
         if truncated:
             result["truncated"] = True
+        if excluded:
+            result["excluded_generic_fields"] = excluded
         return result
 
     async def find_jsonata_examples(self, args: dict) -> Any:
@@ -824,19 +861,36 @@ class SeafTools:
                             "Дальше: list_sections.",
               "inputSchema": schema({}, [])},
             {"name": "find_relation_paths", "title": "Пути связей разделов", "handler": self.find_relation_paths,
-             "description": "Когда вызывать: нужно понять, через какие поля и разделы связаны два раздела "
-                            "(например, people и products), прежде чем писать JOIN. Возвращает до 10 "
-                            "кратчайших маршрутов (до 5 шагов): каждый шаг — from_section, field, "
-                            "to_section, direction (out/in); данные сущностей не возвращаются, JOIN не "
-                            "выполняется. via_sections ограничивает промежуточные разделы. "
-                            "Дальше: find_jsonata_examples (группа relations) или seaf_jsonata_query.",
+             "description": "Когда вызывать: нужен маршрут для JOIN по схеме между двумя разделами. "
+                            "Возвращает до 10 маршрутов (по умолчанию кратчайших, до 5 шагов). Шаг: "
+                            "from_section, field, to_section, direction (out/in), versioned=true для "
+                            "версионной пары; JOIN не выполняется. С бизнес-модулем хаб-поля по умолчанию "
+                            "исключены (см. excluded_generic_fields: targets — число разделов-целей). "
+                            "Для длинного маршрута задайте оба параметра: all_lengths=true и via_sections "
+                            "с нужными промежуточными разделами. Без via_sections на полной схеме лимит "
+                            "MAX_PATHS достигается уже на 10 маршрутах по 3 перехода (truncated=true). "
+                            "Пример: start_section=seaf.company.systems, end_section=seaf.company.change.goals, "
+                            "max_steps=8, all_lengths=true, via_sections=[seaf.company.business.product_capabilities, "
+                            "seaf.company.business.capabilities, seaf.company.business.value_stages, "
+                            "seaf.company.business.metrics, seaf.company.business.targets]. "
+                            "Дальше: find_jsonata_examples (группа relations) для JOIN; для трассы по объектам "
+                            "на дату и с охватом — answer_business_question(14).",
              "inputSchema": schema({
                  "start_section": {"type": "string",
                                    "description": "Начальный раздел, например seaf.company.people"},
                  "end_section": {"type": "string",
                                  "description": "Конечный раздел, например seaf.company.ba.products"},
                  "via_sections": {"type": "array", "items": {"type": "string"},
-                                  "description": "Разрешённые промежуточные разделы (опционально)"},
+                                  "description": "Разрешённые промежуточные разделы, не порядок обхода; "
+                                                 "пустой список не ограничивает поиск"},
+                 # Check bounds in the handler so the MCP response includes the actionable hint.
+                 "max_steps": {"type": "integer", "default": MAX_STEPS,
+                               "description": f"Максимум переходов в маршруте: от 1 до {MAX_ALLOWED_STEPS}"},
+                 "all_lengths": {"type": "boolean", "default": False,
+                                 "description": "Возвращать простые маршруты по возрастанию длины, "
+                                                "а не только кратчайшие"},
+                 "include_generic": {"type": "boolean", "default": False,
+                                     "description": "Не отсеивать связи через хаб-поля бизнес-модуля"},
              }, ["start_section", "end_section"])},
             {"name": "find_jsonata_examples", "title": "Примеры JSONata", "handler": self.find_jsonata_examples,
              "description": "Когда вызывать: перед написанием JSONata — взять проверенный пример похожего "
