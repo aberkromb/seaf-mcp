@@ -1,0 +1,17 @@
+(
+  $obj := function($id) { $exists($id) ? $lookup($objects, $id) };
+  $label := function($id) { $exists($id) ? {"id": $id, "title": $obj($id).title ?? $id} };
+  $ch := $lookup($."seaf.company.business.changes" ?? {}, $change ?? "");
+  /* При равной дате берём последнюю запись журнала решений. */
+  $decision := $ch.decisions#$i^(>$seaf_company_fn_business_date_start(date), >$i)[0];
+  $chosen := $decision.chosen;
+  $opt := $obj($chosen.option_ref);
+  $v := $opt.change_ref = $change
+    ? $seaf_company_fn_business_find_version([$opt.versions], $chosen.version);
+  {"question": "Стоимость, время, обратимость",
+   "answer": [$exists($v) ? {"option": $label($chosen.option_ref), "version": $v.version,
+      "costs": [$v.costs], "time_to_first_signal": $v.time_to_first_signal,
+      "time_to_effect": $v.time_to_effect, "reversibility": $v.reversibility}],
+   "unknown": [$v.costs[fact_status = "Неизвестно"].{
+      "what": estimate.note ?? (kind & " / " & category), "investigator": investigator}]}
+)

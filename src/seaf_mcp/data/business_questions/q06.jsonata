@@ -1,0 +1,14 @@
+(
+  $obj := function($id) { $exists($id) ? $lookup($objects, $id) };
+  $label := function($id) { $exists($id) ? {"id": $id, "title": $obj($id).title ?? $id} };
+  $ch := $lookup($."seaf.company.business.changes" ?? {}, $change ?? "");
+  $options := $."seaf.company.business.options";
+  $ids := $exists($ch) ? [$keys($options)[$obj($).change_ref = $change]] : [];
+  {"question": "Какие варианты рассмотрены",
+   "answer": [$ids.(
+      $o := $obj($);
+      {"id": $, "title": $o.title, "code": $o.code, "kind": $o.kind, "status": $o.status, "status_reason": $o.status_reason}
+    )^(code, id)],
+   "unknown": [$ids[$obj($).fact_status = "Неизвестно"].{
+      "what": $label($).title & " (" & $ & ")", "investigator": $obj($).investigator}]}
+)

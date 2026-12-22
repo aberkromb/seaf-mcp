@@ -1,0 +1,62 @@
+(
+  $obj := function($id) { $exists($id) ? $lookup($objects, $id) };
+  $label := function($id) { $exists($id) ? {"id": $id, "title": $obj($id).title ?? $id} };
+  $ch := $lookup($."seaf.company.business.changes" ?? {}, $change ?? "");
+  /* При равной дате берём последнюю запись журнала решений. */
+  $decision := $ch.decisions#$i^(>$seaf_company_fn_business_date_start(date), >$i)[0];
+  $chosen := $decision.chosen;
+  $opt := $obj($chosen.option_ref);
+  $v := $opt.change_ref = $change
+    ? $seaf_company_fn_business_find_version([$opt.versions], $chosen.version);
+  $options := $."seaf.company.business.options";
+  $plans := $."seaf.company.business.measurement_plans";
+  $experiments := $."seaf.company.business.experiments";
+  $my_options := [$keys($options)[$obj($).change_ref = $change and $obj($).status != "Отклонён"]];
+  $plan_rows := [$keys($plans).(
+    $p := $obj($);
+    $pl := $label($);
+    $p.versions[$count(covers.options[option_ref in $my_options]) > 0].(
+      $version := version;
+      parallel_changes.{"change": $label(change_ref), "plan": $pl, "version": $version,
+        "handling": handling, "note": note, "responsible": $label($p.responsible ?? $p.owner ?? $ch.owner)}
+    )
+  )];
+  $objects_in_delta := $distinct($v.delta.object_ref);
+  $shares := [$keys($options).(
+    $other := $obj($);
+    $oid := $;
+    $other.change_ref != $change and $other.status != "Отклонён" ? (
+      $other_ch := $obj($other.change_ref);
+      $last := $other_ch.decisions#$i^(>$seaf_company_fn_business_date_start(date), >$i)[0];
+      $version := $other_ch.lifecycle = "Отклонено" ? () : $exists($last.chosen.option_ref) ?
+        ($last.chosen.option_ref = $oid ? $seaf_company_fn_business_find_version([$other.versions], $last.chosen.version)) :
+        $seaf_company_fn_business_latest_version([$other.versions]);
+      $shared := [$distinct($version.delta.object_ref[$ in $objects_in_delta])];
+      $count($shared) > 0 ? {"change": $label($other.change_ref), "option": $label($oid),
+        "version": $version.version, "shared_objects": [$shared.$label($)], "scope": $version.scope,
+        "scopes_overlap": $seaf_company_fn_business_scopes_overlap($v.scope ?? {}, $version.scope ?? {})}
+    )
+  )];
+  $relation_rows := [$ch.relations.(
+    $rel := $;
+    {"change": $label(change_ref), "kind": kind, "aspect": aspect, "resolution": resolution,
+     "decided_by": $label(decided_by),
+     "observed_in_experiments": [$keys($experiments).(
+       $x := $obj($);
+       $id := $;
+       $x.groups.options[option_ref in $my_options] ? $x.parallel_effects[change_ref = $rel.change_ref].{
+         "experiment": $label($id), "description": description, "handling": handling
+       }
+     )]}
+  )];
+  {"question": "С чем изменение пересекается",
+   "answer": [$relation_rows, $plan_rows, $shares],
+   "unknown": [$ch.relations[kind in ["Пересекается с", "Конфликтует с"] and $trim(resolution ?? "") = ""].{
+     "what": "Решение о пересечении с " & $label(change_ref).title & " (" & change_ref & ")" &
+       ($exists(aspect) ? ": " & aspect : ""), "investigator": decided_by ?? $ch.owner
+   }, $plan_rows[handling = "Не разделено"].{
+     "what": "Как разделить эффекты с " & change.title & " (" & change.id & ")", "investigator": responsible.id
+   }, $distinct([$relation_rows.change.id, $plan_rows.change.id, $shares.change.id, $shares.shared_objects.id])[
+      $obj($).fact_status = "Неизвестно"
+    ].{"what": $label($).title & " (" & $ & ")", "investigator": $obj($).investigator}]}
+)

@@ -1,0 +1,80 @@
+(
+  $obj := function($id) { $exists($id) ? $lookup($objects, $id) };
+  $label := function($id) { $exists($id) ? {"id": $id, "title": $obj($id).title ?? $id} };
+  $ch := $lookup($."seaf.company.business.changes" ?? {}, $change ?? "");
+  /* При равной дате берём последнюю запись журнала решений. */
+  $decision := $ch.decisions#$i^(>$seaf_company_fn_business_date_start(date), >$i)[0];
+  $chosen := $decision.chosen;
+  $opt := $obj($chosen.option_ref);
+  $v := $opt.change_ref = $change
+    ? $seaf_company_fn_business_find_version([$opt.versions], $chosen.version);
+  $today := $date ? $seaf_company_fn_business_date_start($date) : $seaf_company_fn_business_today($."seaf.configs" ?? {});
+  $options := $."seaf.company.business.options";
+  $reviews := $."seaf.company.business.reviews";
+  $plans := $."seaf.company.business.measurement_plans";
+  $experiments := $."seaf.company.business.experiments";
+  $evidences := $."seaf.company.business.evidences";
+  $ids := [$keys($options)[$obj($).change_ref = $change]];
+  $pairs := [$chosen, $ch.launches.launched];
+  $covered := function($pair) {
+    $count($pairs[option_ref = $pair.option_ref and version = $pair.version]) > 0
+  };
+  $plan_versions := [$keys($plans).(
+    $id := $;
+    $p := $obj($id);
+    $p.versions[covers.options[$covered($)]
+      and ($not($exists(fixed_at)) or $seaf_company_fn_business_date_start(fixed_at) <= $today)].{"id": $id, "body": $}
+  )];
+  $my_plan := function($ref) { $count($plan_versions[id = $ref.plan_ref and body.version = $ref.version]) > 0 };
+  $my_experiment := function($id, $groups) { (
+    $x := $lookup($experiments, $id);
+    $evaluated := [$x.groups[$count($groups) = 0 or id in $groups]];
+    $count($evaluated.options) > 0 ? $count($evaluated.options[option_ref in $ids]) > 0 :
+      ($count($groups) = 0 and $my_plan($x.by_plan))
+  ) };
+  $assumptions := $distinct($v.assumptions.assumption_ref);
+  $review_ids := [$keys($reviews).(
+    $r := $obj($);
+    $day := $seaf_company_fn_business_date_start($r.date);
+    /* Сначала явный состав разбора, затем состав наблюдаемых групп, и лишь затем план. */
+    $groups := $count($r.groups) > 0 ? [$r.groups] : [$distinct($r.observations.group)];
+    $relevant := $count($r.options) > 0 ? $count($r.options[option_ref in $ids]) > 0 :
+      ($count($r.experiment_refs) > 0 ? $count($r.experiment_refs[$my_experiment($, $groups)]) > 0 : $my_plan($r.by_plan));
+    ($not($exists($day)) or $day <= $today) and $relevant ? $
+  )];
+  $evidence_ids := [$keys($evidences).(
+    $e := $obj($);
+    $s := $e.subject;
+    $day := $seaf_company_fn_business_date_start($e.date);
+    ($not($exists($day)) or $day <= $today) and ($e.source.review_ref in $review_ids or
+      $s.assumption_ref in $v.assumptions.assumption_ref or
+      ($s.delta.option_ref = $chosen.option_ref and $s.delta.version = $chosen.version and $s.delta.delta_id in $v.delta.id)) ? $
+  )];
+  $missing := [$plan_versions.(
+    $p := $;
+    $closed := [$review_ids.$obj($)[by_plan.plan_ref = $p.id and by_plan.version = $p.body.version].window];
+    $p.body.windows[$not(id in $closed)].{
+      "plan": $label($p.id), "version": $p.body.version, "window": id, "title": label, "review_due": review_due ?? to,
+      "status": $seaf_company_fn_business_date_end(review_due ?? to) < $today ? "Срок прошёл, разбора нет" :
+        ($seaf_company_fn_business_date_end(review_due ?? to) = $today ? "Срок сегодня, разбора нет" : "Срок не наступил")
+    }
+  )];
+  {"question": "Что разбор изменил; что осталось без разбора",
+   "answer": [$review_ids.(
+      $r := $obj($);
+      {"review": $label($), "window": $r.window, "date": $r.date, "by_plan": $r.by_plan,
+       "outcome": $r.outcome, "verdicts": $r.verdicts, "write_back": $r.write_back, "attribution": $r.attribution}
+    ), $evidence_ids.(
+      $e := $obj($);
+      {"evidence": $label($), "code": $e.code, "subject": $e.subject,
+       "assumption": $label($e.subject.assumption_ref), "assumption_status": $obj($e.subject.assumption_ref).fact_status,
+       "source": $e.source, "review": $label($e.source.review_ref), "conclusion": $e.conclusion,
+       "note": $e.conclusion_note, "observation": $e.observation, "next_check": $e.next_check,
+       "applicability": $e.applicability}
+    )^(code, evidence.id), $missing],
+   "unknown": [$evidence_ids[$obj($).conclusion = "Недостаточно данных"].{
+     "what": $label($).title & " (" & $ & ")", "investigator": $obj($).next_check.responsible ?? $obj($obj($).subject.assumption_ref).investigator ?? $obj($).author
+   }, $distinct([$evidence_ids, $review_ids, $assumptions, $plan_versions.id])[
+      $obj($).fact_status = "Неизвестно"
+    ].{"what": $label($).title & " (" & $ & ")", "investigator": $obj($).investigator}]}
+)

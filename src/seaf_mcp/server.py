@@ -308,12 +308,15 @@ class SeafMCPServer:
                 jsonata_hint=bool(endpoint.jsonataParams),
             )
     
-    async def run_jsonata(self, query: str) -> Any:
-        """Run a free-form JSONata query and return parsed JSON; raise on failure."""
+    async def run_jsonata(self, query: str, params: dict[str, Any] | None = None) -> Any:
+        """Run JSONata with optional bindings; return parsed JSON or raise on failure."""
+        body: dict[str, Any] = {"query": f"({query})"}
+        if params is not None:
+            body["params"] = params
         response = await self.rest_client.call(
             method="POST",
             path="/seaf-core/api/core/storage/jsonata",
-            body={"query": f"({query})"},
+            body=body,
         )
         if not response.is_success():
             raise _portal_error(response, "JSONata query")

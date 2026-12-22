@@ -1,0 +1,64 @@
+(
+  $obj := function($id) { $exists($id) ? $lookup($objects, $id) };
+  $label := function($id) { $exists($id) ? {"id": $id, "title": $obj($id).title ?? $id} };
+  $ch := $lookup($."seaf.company.business.changes" ?? {}, $change ?? "");
+  /* При равной дате берём последнюю запись журнала решений. */
+  $decision := $ch.decisions#$i^(>$seaf_company_fn_business_date_start(date), >$i)[0];
+  $chosen := $decision.chosen;
+  $opt := $obj($chosen.option_ref);
+  $v := $opt.change_ref = $change
+    ? $seaf_company_fn_business_find_version([$opt.versions], $chosen.version);
+  $metric := function($ref) { $exists($ref) ? $merge([$label($ref.metric_ref), {"version": $ref.version}]) };
+  $targets := [$ch.serves.(
+    $target := $obj(target_ref);
+    {"goal": $label(goal_ref), "target": $label(target_ref), "target_version": $target.version,
+     "due": $target.due, "value": $target.value, "metric": $metric($target.measured_by)}
+  )];
+  $links := function($path) { [$path.metric_link_refs.(
+    $l := $obj($);
+    $merge([$label($), {"from": $metric($l.from), "to": $metric($l.to),
+      "kind": $l.kind, "fact_status": $l.fact_status, "sign": $l.sign, "applicability": $l.applicability}])
+  )] };
+  $same_metric := function($a, $b) { $exists($a.id) and $a.id = $b.id and $a.version = $b.version };
+  $paths := [$v.mechanism.paths.(
+    $steps := $links($);
+    $end := $steps[-1].to;
+    $broken := [$steps#$i[$i > 0 and $not($same_metric(from, $steps[$i - 1].to))].id];
+    $first := $steps[0];
+    $levers := [$v.delta[role = "Рычаг" and ($same_metric($metric(lever.first_metric), $first.from) or
+       ($first.kind = "Гипотеза" and $same_metric($metric(lever.first_metric), $first.to)))].id];
+    {"path": id, "negative": negative, "note": note, "links": $steps,
+     "broken_at": $broken,
+     "targets_reached": [$count($broken) = 0 and (negative = true or $count($levers) > 0)
+       ? $targets[$same_metric(metric, $end)].target],
+     "candidate_lever_delta_ids": $levers}
+  )];
+  $evidences := $."seaf.company.business.evidences";
+  $joint := [$keys($evidences).(
+    $e := $obj($);
+    $e.subject.combination[option_ref = $chosen.option_ref and version = $chosen.version]
+      ? $merge([$label($), {"conclusion": $e.conclusion, "observation": $e.observation, "limitations": $e.limitations, "next_check": $e.next_check, "author": $e.author}])
+  )];
+  $evidence_by_lever := function($id) { [$keys($evidences).(
+    $e := $obj($);
+    $e.subject.delta.option_ref = $chosen.option_ref and $e.subject.delta.version = $chosen.version
+      and $e.subject.delta.delta_id = $id
+      ? $merge([$label($), {"conclusion": $e.conclusion, "note": $e.conclusion_note, "next_check": $e.next_check, "author": $e.author}])
+  )] };
+  $levers := [$v.delta[role = "Рычаг" and $exists(lever)].{
+    "delta": id, "object": $label(object_ref) ?? object_draft, "behavior": lever.expected_behavior,
+    "first_metric": $metric(lever.first_metric), "evidence": $evidence_by_lever(id)
+  }];
+  $unknown_objects := $distinct([$ch.serves.goal_ref, $ch.serves.target_ref, $targets.metric.id,
+    $paths.links.id, $paths.links.from.id, $paths.links.to.id, $levers.first_metric.id])[$obj($).fact_status = "Неизвестно"];
+  {"question": "Цель и путь от рычага до целевого показателя",
+   "answer": [$targets, $exists($v) ? {
+      "option": $label($chosen.option_ref), "version": $v.version, "levers": $levers, "paths": $paths,
+      "joint_levers": $v.mechanism.joint_levers, "joint_note": $v.mechanism.joint_note,
+      "joint_evidence": $joint, "comparison_frame": $ch.comparison_frame
+   }],
+   "unknown": [$unknown_objects.{"what": $label($).title & " (" & $ & ")", "investigator": $obj($).investigator},
+     [$joint, $levers.evidence][conclusion = "Недостаточно данных"].{
+       "what": title & " (" & id & ")", "investigator": next_check.responsible ?? author
+     }]}
+)

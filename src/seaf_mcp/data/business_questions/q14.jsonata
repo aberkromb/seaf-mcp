@@ -1,0 +1,129 @@
+(
+  /* Эта трассировка не зависит от $change: направление рёбер задано моделью. */
+  $day := $seaf_company_fn_business_date_start($date);
+  $start := $seaf_company_fn_business_date_start;
+  $end := $seaf_company_fn_business_date_end;
+  $obj := function($id) { $exists($id) ? $lookup($objects, $id) };
+  $label := function($id) { $exists($id) ? {"id": $id, "title": $obj($id).title ?? $id} };
+  $step := function($id, $extra) { (
+    $o := $obj($id);
+    $merge([$label($id), {"fact_status": $o.fact_status, "status": $o.status, "lifecycle_stage": $o.lifecycle_stage,
+      "investigator": $o.investigator, "valid_from": $o.valid_from, "valid_to": $o.valid_to,
+      "applicability": $o.applicability}, $extra])
+  ) };
+  $caps := $."seaf.company.business.capabilities";
+  $product_caps := $."seaf.company.business.product_capabilities";
+  $stages := $."seaf.company.business.value_stages";
+  $metrics := $."seaf.company.business.metrics";
+  $links := $."seaf.company.business.metric_links";
+  $targets := $."seaf.company.business.targets";
+  $systems := $."seaf.company.systems";
+  $dims := ["segments", "channels", "products", "regions"];
+  $gap := function($id) {
+    $obj($id).fact_status = "Неизвестно" ? {"gap": $id}
+  };
+  $active := function($o) { (
+    $from := $start($o.valid_from);
+    $to := $end($o.valid_to);
+    $exists($o) and $not($o.fact_status = "Опровергнуто") and
+      $not($o.status in ["Отменена", "Отменено", "Пересмотрено", "Пересмотрена"]) and
+      $not($o.lifecycle_stage in ["Архивная", "Отменена"]) and
+      ($not($exists($from)) or $from <= $day) and ($not($exists($to)) or $day <= $to)
+  ) };
+  /* Пересекаем накопленный охват, а не только соседние звенья. Пустой размер не переносим. */
+  $narrow := function($scope, $next) { (
+    $next := $next ?? {};
+    $from := $sort([$scope.period.from, $start($next.period.from)])[-1];
+    $to := $sort([$scope.period.to, $end($next.period.to)])[0];
+    $pieces := [$dims.(
+      $key := $;
+      $a := [$lookup($scope, $key)];
+      $b := [$lookup($next, $key)];
+      {"key": $key, "values": $count($a) = 0 ? $b : ($count($b) = 0 ? $a : [$a[$ in $b]]),
+       "restricted": $count($a) > 0 or $count($b) > 0}
+    )];
+    $count($pieces[restricted and $count(values) = 0]) = 0 and
+      ($not($exists($from)) or $from <= $day) and ($not($exists($to)) or $day <= $to)
+      ? $merge([$pieces[restricted].({(key): values}),
+        $exists($from) or $exists($to) ? {"period": {"from": $from, "to": $to}}])
+  ) };
+  $at := function($scope, $o) {
+    $exists($scope) and $active($o) ? (
+      $s := $narrow($scope, $o.applicability);
+      $exists($s) ? $narrow($s, {"period": {"from": $o.valid_from, "to": $o.valid_to}})
+    )
+  };
+  $walk := function($ref, $prefix, $scope, $visited) { (
+    $id := $ref.metric_ref;
+    $metric := $obj($id);
+    $version := $seaf_company_fn_business_find_version([$metric.versions], $ref.version);
+    $key := $id & "@" & $ref.version;
+    $s := $at($at($scope, $metric), {"valid_from": $version.date});
+    $exists($s) and $exists($version) and $not($key in $visited) ? (
+      $seen := [$visited, $key];
+      $path := [$prefix, $step($id, {"version": $ref.version, "version_date": $version.date})];
+      [$gap($id), $keys($targets).(
+        $tid := $;
+        $t := $obj($tid);
+        $ts := $at($s, $t);
+        $gs := $at($ts, $obj($t.goal_ref));
+        $t.measured_by.metric_ref = $id and $t.measured_by.version = $ref.version and $exists($gs)
+          ? [$gap($tid), $gap($t.goal_ref), {"chain": [$path, $step($tid, {"version": $t.version, "value": $t.value, "due": $t.due}),
+                       $step($t.goal_ref, {})], "scope": $gs}]
+      ), $keys($links).(
+        $lid := $;
+        $l := $obj($lid);
+        $ls := $at($s, $l);
+        $l.from.metric_ref = $id and $l.from.version = $ref.version and $exists($ls)
+          ? [$gap($lid), $walk($l.to, [$path, $step($lid, {"kind": $l.kind, "sign": $l.sign})], $ls, $seen)]
+      )]
+    )
+  ) };
+  $walk_rows := $exists($system) and $exists($day) ? [$keys($product_caps).(
+    $pid := $;
+    $pc := $obj($pid);
+    $base := $at($at({}, $lookup($systems, $system)), $pc);
+    $pc.realized_by[system_ref = $system].(
+      $realized := $;
+      $ps := $at($base, $realized);
+      $exists($ps) ? [$gap($system), $gap($pid), $keys($caps).(
+        $cid := $;
+        $cap := $obj($cid);
+        $cs := $at($ps, $cap);
+        $pid in $cap.realized_by.product_capability_refs and $exists($cs) ? [$gap($cid), $keys($stages).(
+          $sid := $;
+          $stage := $obj($sid);
+          $ss := $at($cs, $stage);
+          $cid in $stage.enabled_by_refs and $exists($ss) ? [$gap($sid), $keys($metrics).(
+            $mid := $;
+            $m := $obj($mid);
+            $sid in $m.observed_on_refs ? $m.versions.(
+              $walk({"metric_ref": $mid, "version": version}, [
+                $step($system, {}), $step($pid, {"realized_by": $realized,
+                  "availability_conditions": $pc.availability_conditions}),
+                $step($cid, {}), $step($sid, {})
+              ], $ss, [])
+            )
+          )]
+        )]
+      )]
+    )
+  )] : [];
+  /* Доступность — отдельный факт; она не подменяет связь реализации. */
+  $rows := [$walk_rows[$exists(chain)].(
+    $p := $;
+    $pc := $obj($p.chain[1].id);
+    $merge([$p, {"availability": [$pc.availability_facts.(
+      $f := $;
+      $as := $at($p.scope, $f);
+      $exists($as) ? $merge([$f, {"scope": $as}])
+    )]}])
+  )];
+  {"question": "Чему служит система SEAF на дату и в каком охвате",
+   "answer": [$exists($system) and $exists($day) and $exists($lookup($systems, $system))
+     ? {"system": $label($system), "date": $day, "paths": $distinct($rows),
+        "note": "Путь показывает зависимость, а не размер вклада системы."}],
+   "unknown": [$distinct($walk_rows.gap).{
+     "what": $label($).title & " (" & $ & ")", "investigator": $obj($).investigator
+   }]}
+)

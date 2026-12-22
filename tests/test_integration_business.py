@@ -2,6 +2,7 @@
 
 import json
 import os
+from importlib import resources
 from pathlib import Path
 import sys
 
@@ -48,7 +49,7 @@ async def test_get_demo_change(server):
 
 
 async def test_direct_jsonata_accepts_params(server):
-    # The public JSONata tool and run_jsonata do not accept params.
+    # The public JSONata tool still does not expose params; internal calls can use them.
     response = await server.rest_client.call(
         "POST", "/seaf-core/api/core/storage/jsonata",
         body={"query": "($params.x)", "params": {"x": "ok"}},
@@ -176,3 +177,53 @@ async def test_list_problems_on_business_demo(server):
     with_empty = json.loads(await server._execute_tool("list_problems", {"group": group, "include_empty": True}))
     assert len(with_empty["summary"]) == 21
     assert all(row["count"] == 0 and row["validator"].startswith(group + ".") for row in with_empty["summary"])
+
+
+def _matches_sample(value, sample):
+    if isinstance(sample, dict):
+        return isinstance(value, dict) and all(
+            key in value and _matches_sample(value[key], part) for key, part in sample.items())
+    if isinstance(sample, bool) or isinstance(value, bool):
+        return value is sample  # JSON booleans are not numbers.
+    return value == sample
+
+
+def _contains_sample(node, sample):
+    if isinstance(node, list):
+        return any(_contains_sample(child, sample) for child in node)
+    if isinstance(node, dict):
+        return _matches_sample(node, sample) or any(_contains_sample(child, sample) for child in node.values())
+    return False
+
+
+async def test_all_business_questions_on_demo():
+    server = SeafMCPServer(Config(api_base_url=URL, request_timeout=300, max_response_chars=0, _env_file=None),
+                           load_catalog(ROOT / "endpoints.json"))
+    try:
+        args = {"question": "all", "change": "demo.change.smb_monthly",
+                "system": "demo.app_system.billing", "date": "2027.06.30"}
+        rows = json.loads(await server._execute_tool("answer_business_question", args))
+    finally:
+        await server.cleanup()
+
+    assets = resources.files("seaf_mcp").joinpath("data", "business_questions")
+    expected = json.loads(assets.joinpath("expected.json").read_text(encoding="utf-8"))
+    assert [row["question"] for row in rows] == list(range(1, 15))
+    assert set(expected) == {f"q{row['question']:02}" for row in rows}
+    for row in rows:
+        q = f"q{row['question']:02}"
+        assert set(row) == {"question", "title", "answer", "unknown"}, (q, row)
+        assert row["title"] and (row["answer"] or row["unknown"]), q
+        for part in ("answer", "unknown"):
+            serialized = json.dumps(row[part], ensure_ascii=False, separators=(",", ":"))
+            for fragment in expected[q].get(f"{part}_contains", []):
+                assert fragment in serialized, (q, part, fragment)
+            for sample in expected[q].get(f"{part}_objects", []):
+                assert _contains_sample(row[part], sample), (q, part, sample)
+
+
+async def test_known_system_without_trace_is_a_valid_answer(server):
+    args = {"question": 14, "system": "demo.app_system.billing", "date": "1900"}
+    result = json.loads(await server._execute_tool("answer_business_question", args))
+    answer, = result["answer"]
+    assert answer["system"]["id"] == args["system"] and answer["paths"] == [] and answer["note"]
