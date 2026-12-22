@@ -1,0 +1,1133 @@
+[
+  {
+    "entity": {
+      "activity_refs": [
+        "demo.activity.smb_subscription"
+      ],
+      "comparison_frame": {
+        "applicability": {
+          "regions": [
+            "demo_city_01",
+            "demo_city_02",
+            "demo_city_03",
+            "demo_city_04",
+            "demo_city_05",
+            "demo_city_06"
+          ],
+          "segments": [
+            "demo.client.smb"
+          ]
+        },
+        "note": "Годовой эффект пилота нельзя напрямую вычесть из квартальной цели по всем регионам. Вклад пилота в квартальную цель уточняет аналитик монетизации.\n",
+        "period": {
+          "from": "2027.01.01",
+          "to": "2027.12.31"
+        }
+      },
+      "decisions": [
+        {
+          "accepted_gaps": [
+            {
+              "decided_by": "demo.role.smb_director",
+              "reason": "Интервью по A1 не закрывают вопрос о влиянии цены; проверяется только совместный эффект в пилоте",
+              "rule_id": "R-02"
+            }
+          ],
+          "admission_conditions": [
+            {
+              "done": true,
+              "text": "Подтверждения строк дельты от владельцев объектов"
+            },
+            {
+              "done": true,
+              "text": "План измерения с ограничением потерь"
+            }
+          ],
+          "chosen": {
+            "option_ref": "demo.option.smb_monthly.v1",
+            "version": 1
+          },
+          "date": "2026.12.20",
+          "decided_by": "demo.role.smb_director",
+          "grounds": "Ограниченный пилот V1@1 для проверки совместного эффекта. Интервью по A1 выявили возможный барьер, проверка A5 завершена, A2 остаётся открытым. V2 оставлен в резерве, V3 отложен из-за неопределённости потерь от скидки, V0 остаётся базой сравнения.\n",
+          "id": "dec1",
+          "scope": {
+            "regions": [
+              "demo_city_01",
+              "demo_city_02",
+              "demo_city_03",
+              "demo_city_04",
+              "demo_city_05",
+              "demo_city_06"
+            ],
+            "segments": [
+              "demo.client.smb"
+            ],
+            "size": {
+              "unit": "организаций",
+              "value": 38000
+            }
+          }
+        }
+      ],
+      "description": "Повысить поступления от МСБ без ухудшения качества поиска и условий действующих договоров. Тип по дельте V1@1: монетизация, операции, правила, продуктовое улучшение; сегмент прежний.\n",
+      "fact_status": "Подтверждено",
+      "launches": [
+        {
+          "date_from": "2027.01.01",
+          "facts": [
+            {
+              "confirmed_by": "demo.role.smb_director",
+              "date": "2026.12.20",
+              "observation": "Утверждён ограниченный пилот V1@1",
+              "source": "Протокол решения от 20.12.2026",
+              "status": "Подтверждено",
+              "step": "Решено"
+            },
+            {
+              "confirmed_by": "demo.role.smb_director",
+              "date": "2027.01.01",
+              "observation": "По акту запуска работают подписка и оплата",
+              "source": "Акт запуска от 01.01.2027",
+              "status": "Подтверждено",
+              "step": "Поставлено"
+            },
+            {
+              "confirmed_by": "demo.role.smb_director",
+              "date": "2027.01.01",
+              "observation": "Доступ подтверждён в шести городах, менеджеры обучены",
+              "source": "Акт запуска от 01.01.2027",
+              "status": "Подтверждено",
+              "step": "Доступно"
+            },
+            {
+              "attribution_confidence": "Низкая",
+              "confirmed_by": "demo.role.monetization_analyst",
+              "date": "2027.06.30",
+              "observation": "В W3 оценка совместного сдвига конверсии +0,3 п.п.; за полугодие 78% подписок оформлено без менеджера",
+              "review_ref": "demo.review.smb_monthly.w6",
+              "source": "Отчёты X1 за W3 и W6 (условные)",
+              "status": "Подтверждено",
+              "step": "Поведение изменилось",
+              "window": "W6"
+            },
+            {
+              "attribution_confidence": "Низкая",
+              "confirmed_by": "demo.role.monetization_analyst",
+              "date": "2027.06.30",
+              "guardrails_ok": false,
+              "observation": "За полугодие в пилоте 39,312 млн ₽ при контрфакте 37,8 млн ₽ (условные 36 млн ₽ × 1,05 по контролю): +4% при прогнозе +5–8%\n",
+              "review_ref": "demo.review.smb_monthly.w6",
+              "source": "Отчёт X1 за W6 (условный)",
+              "status": "Подтверждено",
+              "step": "Результат изменился",
+              "window": "W6"
+            }
+          ],
+          "id": "x1",
+          "launched": {
+            "option_ref": "demo.option.smb_monthly.v1",
+            "version": 1
+          },
+          "scope": {
+            "regions": [
+              "demo_city_01",
+              "demo_city_02",
+              "demo_city_03",
+              "demo_city_04",
+              "demo_city_05",
+              "demo_city_06"
+            ],
+            "segments": [
+              "demo.client.smb"
+            ]
+          }
+        }
+      ],
+      "lifecycle": "Наблюдение",
+      "owner": "demo.role.smb_director",
+      "problem": "Малый бизнес не покупает годовой пакет продвижения с оплатой вперёд через менеджера",
+      "relations": [
+        {
+          "aspect": "Показатель",
+          "change_ref": "demo.change.ranking_v5",
+          "decided_by": "demo.role.smb_director",
+          "kind": "Пересекается с",
+          "resolution": "Ранжирование перенесено за пределы обеих групп X1 — охваты не пересекаются"
+        },
+        {
+          "aspect": "Роль или процесс",
+          "change_ref": "demo.change.crm_migration",
+          "decided_by": "demo.role.smb_sales_head",
+          "kind": "Пересекается с"
+        }
+      ],
+      "serves": [
+        {
+          "goal_ref": "demo.goal.smb_regions",
+          "target_ref": "demo.target.smb_regions"
+        }
+      ],
+      "signals": [
+        {
+          "description": "В шести пилотных городах из 40 000 организаций платят за продвижение 2 000",
+          "source": "CRM (условная)"
+        }
+      ],
+      "title": "Помесячная подписка для МСБ"
+    },
+    "id": "demo.change.smb_monthly",
+    "section": "seaf.company.business.changes"
+  },
+  {
+    "entity": {
+      "author": "demo.role.smb_researcher",
+      "code": "E1",
+      "conclusion": "Поддерживает",
+      "conclusion_note": "Исследователь МСБ сохраняет гипотезу; вопрос о влиянии цены на конверсию остаётся открытым",
+      "date": "2026Q4",
+      "limitations": "Отдельный эффект цены интервью не определяют",
+      "method": "Интервью",
+      "observation": "13 из 20 отказавшихся упомянули цену",
+      "source": {
+        "document": "Интервью с 20 отказавшимися и разбор причин отказа в CRM (до запуска)",
+        "kind": "Интервью"
+      },
+      "statement": "Малый бизнес не покупает из-за размера разового платежа",
+      "subject": {
+        "assumption_ref": "demo.assumption.smb_monthly.a1"
+      },
+      "title": "Интервью с отказавшимися — высокий первый платёж как барьер"
+    },
+    "id": "demo.evidence.smb_monthly.e1",
+    "section": "seaf.company.business.evidences"
+  },
+  {
+    "entity": {
+      "allowed_dimensions": [
+        "сегмент",
+        "город",
+        "период"
+      ],
+      "baselines": [
+        {
+          "applicability": {
+            "regions": [
+              "demo_city_01",
+              "demo_city_02",
+              "demo_city_03",
+              "demo_city_04",
+              "demo_city_05",
+              "demo_city_06"
+            ],
+            "segments": [
+              "demo.client.smb"
+            ]
+          },
+          "as_of": "2026",
+          "kind": "Абсолютное",
+          "note": "За год",
+          "source": "Журнал платежей и продлений (условный)",
+          "unit": "млн ₽",
+          "value": 72,
+          "version": 2
+        }
+      ],
+      "data_source": {
+        "title": "Журнал платежей и продлений (условный)"
+      },
+      "description": "Результат. С версии 2 — без НДС; база за прошлый период пересчитана по версии 2",
+      "direction": "Больше — лучше",
+      "fact_status": "Подтверждено",
+      "observed_on_refs": [
+        "demo.ve.biz_platform"
+      ],
+      "owner": "demo.role.monetization_analyst",
+      "title": "Выручка МСБ",
+      "unit": "млн ₽",
+      "versions": [
+        {
+          "definition": "Платежи организаций сегмента smb за продвижение, с НДС",
+          "version": 1
+        },
+        {
+          "change_reason": "Переход на выручку без НДС",
+          "definition": "Платежи организаций сегмента smb за продвижение, без НДС",
+          "series_break": true,
+          "version": 2
+        }
+      ]
+    },
+    "id": "demo.metric.revenue",
+    "section": "seaf.company.business.metrics"
+  },
+  {
+    "entity": {
+      "change_ref": "demo.change.smb_monthly",
+      "code": "V1",
+      "kind": "С ИТ",
+      "status": "Выбран",
+      "status_reason": "Одобрен ограниченный пилот для проверки совместного эффекта (решение от 20.12.2026)",
+      "title": "Помесячная подписка с самостоятельным оформлением",
+      "versions": [
+        {
+          "assumptions": [
+            {
+              "assumption_ref": "demo.assumption.smb_monthly.a1",
+              "impact": "Эффект около нуля",
+              "impact_level": "Высокие"
+            },
+            {
+              "assumption_ref": "demo.assumption.smb_monthly.a2",
+              "impact": "Выручка может не вырасти",
+              "impact_level": "Высокие"
+            },
+            {
+              "assumption_ref": "demo.assumption.smb_monthly.a3",
+              "impact": "Каннибализация годового пакета снизит прирост",
+              "impact_level": "Средние"
+            },
+            {
+              "assumption_ref": "demo.assumption.smb_monthly.a4",
+              "impact": "Нагрузка на менеджеров не снизится",
+              "impact_level": "Средние"
+            },
+            {
+              "assumption_ref": "demo.assumption.smb_monthly.a5",
+              "impact": "Запуск невозможен без перезаключения договоров",
+              "impact_level": "Блокирующие"
+            },
+            {
+              "assumption_ref": "demo.assumption.smb_monthly.a6",
+              "impact": "Под угрозой обмен «пользователь ↔ платформа»",
+              "impact_level": "Средние"
+            }
+          ],
+          "behavior_changes": [
+            {
+              "actor_ref": "demo.client.smb",
+              "behavior": "Выбирает помесячную подписку вместо годового пакета с оплатой вперёд",
+              "stage_ref": "demo.stage.choose"
+            },
+            {
+              "actor_ref": "demo.client.smb",
+              "behavior": "Оформляет и оплачивает продвижение в личном кабинете без менеджера",
+              "stage_ref": "demo.stage.pay"
+            },
+            {
+              "actor_ref": "demo.role.smb_sales_manager",
+              "behavior": "Переходит на годовые пакеты и крупные сделки"
+            }
+          ],
+          "bet": "Если малому бизнесу в шести городах дать помесячную подписку за 3 500 ₽ с самостоятельным оформлением, ожидаем конверсию 0,8–1,0% за квартал при старте с 0,5%, отток 4–6% в месяц и прирост поступлений на 8–15% за 12 месяцев относительно V0. Последний диапазон — экспертная оценка.\n",
+          "costs": [
+            {
+              "category": "ИТ",
+              "estimate": {
+                "note": "Затраты на ИТ-часть в кабинете и биллинге"
+              },
+              "fact_status": "Неизвестно",
+              "investigator": "demo.role.architect",
+              "kind": "Реализация"
+            },
+            {
+              "category": "Иное",
+              "estimate": {
+                "note": "Стоимость владения и затраты на запуск"
+              },
+              "fact_status": "Неизвестно",
+              "investigator": "demo.role.finance",
+              "kind": "Владение"
+            },
+            {
+              "category": "Процессы",
+              "estimate": {
+                "note": "Пересмотр мотивации менеджеров"
+              },
+              "fact_status": "Неизвестно",
+              "investigator": "demo.role.smb_sales_head",
+              "kind": "Реализация"
+            }
+          ],
+          "date": "2026.12.20",
+          "delta": [
+            {
+              "change_type": "Создается",
+              "confirmation": {
+                "confirmed_by": "demo.role.offer_owner",
+                "date": "2026.12.27",
+                "resolution": "Подтверждено",
+                "source": "Лист согласований от 27.12.2026"
+              },
+              "id": "d01",
+              "implementation": [
+                {
+                  "confirmed_by": "demo.role.offer_owner",
+                  "scope": {
+                    "regions": [
+                      "demo_city_01",
+                      "demo_city_02",
+                      "demo_city_03",
+                      "demo_city_04",
+                      "demo_city_05",
+                      "demo_city_06"
+                    ]
+                  },
+                  "source": "Акт запуска от 01.01.2027",
+                  "status": "Доступно",
+                  "valid_from": "2027.01.01"
+                }
+              ],
+              "lever": {
+                "actor_ref": "demo.client.smb",
+                "expected_behavior": "Оформляет продвижение при низком первом платеже",
+                "first_metric": {
+                  "metric_ref": "demo.metric.conversion",
+                  "version": 1
+                },
+                "stage_ref": "demo.stage.pay"
+              },
+              "object_ref": "demo.offer.promo_monthly",
+              "party_effects": [
+                {
+                  "actor_ref": "demo.client.users",
+                  "after": "Больше платящих организаций в выдаче; возможен риск для релевантности (A6)",
+                  "before": "Релевантная выдача при прежней доле платного",
+                  "direction": "Без изменений",
+                  "exchange_ref": "demo.ve.user_platform",
+                  "guardrail": {
+                    "metric_ref": "demo.metric.search_quality",
+                    "version": 4
+                  }
+                }
+              ],
+              "proposed": "Подписка 3 500 ₽ в месяц, оформление в личном кабинете",
+              "role": "Рычаг"
+            },
+            {
+              "change_type": "Используется",
+              "confirmation": {
+                "confirmed_by": "demo.role.offer_owner",
+                "date": "2026.12.27",
+                "resolution": "Подтверждено",
+                "source": "Лист согласований от 27.12.2026"
+              },
+              "id": "d02",
+              "object_ref": "demo.offer.promo_annual",
+              "proposed": "Без изменений; каннибализация — допущение A3",
+              "role": "Ограничение",
+              "was": "Годовой пакет 36 000 ₽, оплата вперёд, через менеджера"
+            },
+            {
+              "change_type": "Дорабатывается",
+              "confirmation": {
+                "confirmed_by": "demo.role.finance",
+                "date": "2026.12.27",
+                "resolution": "Подтверждено",
+                "source": "Лист согласований от 27.12.2026"
+              },
+              "enables": [
+                "d01"
+              ],
+              "id": "d03",
+              "implementation": [
+                {
+                  "confirmed_by": "demo.role.finance",
+                  "scope": {
+                    "regions": [
+                      "demo_city_01",
+                      "demo_city_02",
+                      "demo_city_03",
+                      "demo_city_04",
+                      "demo_city_05",
+                      "demo_city_06"
+                    ]
+                  },
+                  "source": "Акт запуска от 01.01.2027",
+                  "status": "Доступно",
+                  "valid_from": "2027.01.01"
+                }
+              ],
+              "object_ref": "demo.ve.biz_platform",
+              "party_effects": [
+                {
+                  "actor_ref": "demo.client.smb",
+                  "after": "Платит меньше за раз и может уйти в любой месяц",
+                  "before": "Платит 36 000 ₽ вперёд за год",
+                  "direction": "Лучше",
+                  "exchange_ref": "demo.ve.biz_platform",
+                  "guardrail": {
+                    "metric_ref": "demo.metric.leads_per_payer",
+                    "version": 3
+                  }
+                },
+                {
+                  "after": "Больше платящих, но менее стабильная выручка",
+                  "before": "Годовые предоплаты от 2 000 организаций",
+                  "direction": "Лучше",
+                  "exchange_ref": "demo.ve.biz_platform",
+                  "guardrail": {
+                    "metric_ref": "demo.metric.churn_monthly",
+                    "version": 1
+                  },
+                  "is_company": true
+                }
+              ],
+              "proposed": "К годовой предоплате добавляется ежемесячное списание с отменой в любой месяц",
+              "role": "Обеспечение",
+              "was": "Годовая предоплата"
+            },
+            {
+              "change_type": "Дорабатывается",
+              "confirmation": {
+                "confirmed_by": "demo.role.smb_director",
+                "date": "2026.12.27",
+                "resolution": "Подтверждено",
+                "source": "Лист согласований от 27.12.2026"
+              },
+              "enables": [
+                "d11"
+              ],
+              "id": "d04",
+              "implementation": [
+                {
+                  "confirmed_by": "demo.role.smb_director",
+                  "scope": {
+                    "note": "Самооформление работает, владелец назначен; оценка 3 из 5 не подтверждена",
+                    "regions": [
+                      "demo_city_01",
+                      "demo_city_02",
+                      "demo_city_03",
+                      "demo_city_04",
+                      "demo_city_05",
+                      "demo_city_06"
+                    ]
+                  },
+                  "source": "Акт запуска от 01.01.2027",
+                  "status": "Доступно",
+                  "valid_from": "2027.01.01"
+                }
+              ],
+              "object_ref": "demo.cap.self_checkout",
+              "proposed": "Уровень 3 из 5; владелец — руководитель продукта личного кабинета",
+              "role": "Обеспечение",
+              "was": "Уровень 1 из 5, ответственного нет"
+            },
+            {
+              "change_type": "Дорабатывается",
+              "confirmation": {
+                "confirmed_by": "demo.role.smb_sales_head",
+                "date": "2026.12.27",
+                "resolution": "Подтверждено",
+                "source": "Лист согласований от 27.12.2026"
+              },
+              "enables": [
+                "d01",
+                "d11"
+              ],
+              "id": "d05",
+              "implementation": [
+                {
+                  "confirmed_by": "demo.role.smb_sales_head",
+                  "scope": {
+                    "regions": [
+                      "demo_city_01",
+                      "demo_city_02",
+                      "demo_city_03",
+                      "demo_city_04",
+                      "demo_city_05",
+                      "demo_city_06"
+                    ]
+                  },
+                  "source": "Акт запуска от 01.01.2027",
+                  "status": "Доступно",
+                  "valid_from": "2027.01.01"
+                }
+              ],
+              "ka": [
+                {
+                  "artefact_ref": "demo.ka.smb_subscription",
+                  "object_ref": "demo.process.smb_sales",
+                  "section": "changed_ba_objects",
+                  "version": "1.0"
+                }
+              ],
+              "object_ref": "demo.process.smb_sales",
+              "proposed": "Менеджер ведёт только годовые пакеты и крупные сделки",
+              "role": "Обеспечение",
+              "was": "Менеджер ведёт все сделки"
+            },
+            {
+              "change_type": "Дорабатывается",
+              "confirmation": {
+                "confirmed_by": "demo.role.smb_sales_head",
+                "date": "2026.12.27",
+                "resolution": "Подтверждено",
+                "source": "Лист согласований от 27.12.2026"
+              },
+              "enables": [
+                "d01",
+                "d11"
+              ],
+              "id": "d06",
+              "implementation": [
+                {
+                  "confirmed_by": "demo.role.smb_sales_head",
+                  "scope": {
+                    "note": "Менеджеры обучены",
+                    "regions": [
+                      "demo_city_01",
+                      "demo_city_02",
+                      "demo_city_03",
+                      "demo_city_04",
+                      "demo_city_05",
+                      "demo_city_06"
+                    ]
+                  },
+                  "source": "Акт запуска от 01.01.2027",
+                  "status": "Доступно",
+                  "valid_from": "2027.01.01"
+                }
+              ],
+              "object_ref": "demo.role.smb_sales_manager",
+              "proposed": "План продаж и мотивация пересчитываются",
+              "role": "Обеспечение",
+              "was": "План по годовым пакетам"
+            },
+            {
+              "change_type": "Дорабатывается",
+              "confirmation": {
+                "confirmed_by": "demo.role.product_lawyer",
+                "date": "2026.12.27",
+                "resolution": "Подтверждено",
+                "source": "Лист согласований от 27.12.2026"
+              },
+              "id": "d07",
+              "implementation": [
+                {
+                  "confirmed_by": "demo.role.product_lawyer",
+                  "scope": {
+                    "regions": [
+                      "demo_city_01",
+                      "demo_city_02",
+                      "demo_city_03",
+                      "demo_city_04",
+                      "demo_city_05",
+                      "demo_city_06"
+                    ]
+                  },
+                  "source": "Акт запуска от 01.01.2027",
+                  "status": "Доступно",
+                  "valid_from": "2027.01.01"
+                }
+              ],
+              "object_ref": "demo.obl.offer_promo",
+              "proposed": "Оферта дополняется условиями подписки",
+              "role": "Ограничение"
+            },
+            {
+              "change_type": "Создается",
+              "confirmation": {
+                "comment": "Подтверждают владелец предложения и юрист; проверка юриста — строка obligations[] по demo.obl.offer_promo",
+                "confirmed_by": "demo.role.offer_owner",
+                "date": "2026.12.27",
+                "resolution": "Подтверждено",
+                "source": "Лист согласований от 27.12.2026"
+              },
+              "id": "d08",
+              "implementation": [
+                {
+                  "confirmed_by": "demo.role.offer_owner",
+                  "scope": {
+                    "regions": [
+                      "demo_city_01",
+                      "demo_city_02",
+                      "demo_city_03",
+                      "demo_city_04",
+                      "demo_city_05",
+                      "demo_city_06"
+                    ]
+                  },
+                  "source": "Акт запуска от 01.01.2027",
+                  "status": "Доступно",
+                  "valid_from": "2027.01.01"
+                }
+              ],
+              "object_ref": "demo.rule.subscription_cancel",
+              "proposed": "Отмена в любой момент до следующего списания, без возврата за текущий месяц",
+              "role": "Ограничение"
+            },
+            {
+              "change_type": "Используется",
+              "confirmation": {
+                "confirmed_by": "demo.role.product_lawyer",
+                "date": "2026.12.27",
+                "resolution": "Подтверждено",
+                "source": "Лист согласований от 27.12.2026"
+              },
+              "id": "d09",
+              "object_ref": "demo.obl.annual_contracts",
+              "proposed": "Действующие договоры не меняются; переход на подписку — только после окончания срока",
+              "role": "Ограничение"
+            },
+            {
+              "change_type": "Используется",
+              "confirmation": {
+                "confirmed_by": "demo.role.product_lawyer",
+                "date": "2026.12.27",
+                "resolution": "Подтверждено",
+                "source": "Лист согласований от 27.12.2026"
+              },
+              "id": "d10",
+              "object_ref": "demo.obl.ad_labeling",
+              "proposed": "Показы по подписке маркируются так же, как по пакету",
+              "role": "Ограничение"
+            },
+            {
+              "change_type": "Создается",
+              "confirmation": {
+                "confirmed_by": "demo.role.promo_product_owner",
+                "date": "2026.12.27",
+                "resolution": "Подтверждено",
+                "source": "Лист согласований от 27.12.2026"
+              },
+              "id": "d11",
+              "implementation": [
+                {
+                  "confirmed_by": "demo.role.promo_product_owner",
+                  "scope": {
+                    "regions": [
+                      "demo_city_01",
+                      "demo_city_02",
+                      "demo_city_03",
+                      "demo_city_04",
+                      "demo_city_05",
+                      "demo_city_06"
+                    ]
+                  },
+                  "source": "Акт запуска от 01.01.2027",
+                  "status": "Доступно",
+                  "valid_from": "2027.01.01"
+                }
+              ],
+              "ka": [
+                {
+                  "artefact_ref": "demo.ka.smb_subscription",
+                  "object_ref": "demo.app_system.cabinet",
+                  "section": "changed_app_objects",
+                  "version": "1.0"
+                },
+                {
+                  "artefact_ref": "demo.ka.smb_subscription",
+                  "object_ref": "demo.app_system.billing",
+                  "section": "changed_app_objects",
+                  "version": "1.0"
+                }
+              ],
+              "lever": {
+                "actor_ref": "demo.client.smb",
+                "expected_behavior": "Оформляет и оплачивает продвижение без менеджера",
+                "first_metric": {
+                  "metric_ref": "demo.metric.conversion",
+                  "version": 1
+                },
+                "stage_ref": "demo.stage.pay"
+              },
+              "object_ref": "demo.pc.subscribe_in_cabinet",
+              "proposed": "Оформить и оплатить подписку в личном кабинете",
+              "role": "Рычаг"
+            }
+          ],
+          "effect": {
+            "basis": "Экспертная оценка",
+            "expert": {
+              "author": "demo.role.smb_director",
+              "limitations": "Расчёта по когортам нет; C1 даёт только дополнительные первые оплаты за квартал. Уверенность низкая–средняя — две непроверенные гипотезы на пути"
+            },
+            "on_metric": {
+              "metric_ref": "demo.metric.revenue",
+              "version": 2
+            },
+            "range": {
+              "kind": "Относительное, %",
+              "max": 15,
+              "min": 8,
+              "note": "За 12 месяцев относительно V0",
+              "unit": "%"
+            },
+            "reference_class": {
+              "investigator": "demo.role.monetization_analyst",
+              "status": "Нет данных"
+            }
+          },
+          "git_revision": {
+            "repo": "demo-business",
+            "sha": "a1b2c3d"
+          },
+          "mechanism": {
+            "joint_levers": true,
+            "joint_note": "Снижение первого платежа и самооформление включены одновременно; отдельных групп для двух рычагов нет. Влияние доли помесячных на общий отток проверяется отдельно.\n",
+            "paths": [
+              {
+                "id": "p1",
+                "metric_link_refs": [
+                  "demo.mlink.entry_barrier_conversion",
+                  "demo.mlink.conversion_new_payers",
+                  "demo.mlink.new_payers_payers",
+                  "demo.mlink.payers_revenue"
+                ],
+                "note": "Порог входа → конверсия → новые платящие → плательщики за окно → выручка"
+              },
+              {
+                "id": "p2",
+                "metric_link_refs": [
+                  "demo.mlink.self_checkout_conversion",
+                  "demo.mlink.conversion_new_payers",
+                  "demo.mlink.new_payers_payers",
+                  "demo.mlink.payers_revenue"
+                ],
+                "note": "Самостоятельное оформление → конверсия → новые платящие → плательщики за окно → выручка"
+              },
+              {
+                "id": "p3",
+                "metric_link_refs": [
+                  "demo.mlink.churn_churned",
+                  "demo.mlink.churned_payers",
+                  "demo.mlink.payers_revenue"
+                ],
+                "negative": true,
+                "note": "Тормозящая ветка — отток в когортах → ушедшие → меньше плательщиков в следующих окнах"
+              }
+            ]
+          },
+          "obligations": [
+            {
+              "check": "Нарушений нет",
+              "confirmed_by": "demo.role.product_lawyer",
+              "date": "2026.12.27",
+              "obligation_ref": "demo.obl.offer_promo"
+            },
+            {
+              "check": "Нарушений нет",
+              "confirmed_by": "demo.role.product_lawyer",
+              "date": "2026.12.27",
+              "obligation_ref": "demo.obl.annual_contracts"
+            },
+            {
+              "check": "Нарушений нет",
+              "confirmed_by": "demo.role.product_lawyer",
+              "date": "2026.12.27",
+              "obligation_ref": "demo.obl.ad_labeling"
+            },
+            {
+              "check": "Нарушений нет",
+              "confirmed_by": "demo.role.search_product_owner",
+              "date": "2026.12.27",
+              "obligation_ref": "demo.obl.fair_search"
+            }
+          ],
+          "reversibility": {
+            "level": "Дорого обратимо",
+            "loss_limit": "Не более шести городов до решения об увеличении охвата; при нарушении любого защитного порога расширение замораживается",
+            "note": "Новые продажи можно остановить, но условия действующих подписок по оферте меняются только с уведомлением",
+            "stop_conditions": [
+              "Качество выдачи ниже 58% — остановить новые продажи",
+              "Выручка отстаёт от контрфакта — остановить новые продажи"
+            ]
+          },
+          "scope": {
+            "channels": [
+              "demo.channel.cabinet"
+            ],
+            "period": {
+              "from": "2027.01.01",
+              "to": "2027.12.31"
+            },
+            "products": [
+              "demo.product.promo"
+            ],
+            "regions": [
+              "demo_city_01",
+              "demo_city_02",
+              "demo_city_03",
+              "demo_city_04",
+              "demo_city_05",
+              "demo_city_06"
+            ],
+            "segments": [
+              "demo.client.smb"
+            ],
+            "size": {
+              "note": "Организации без продвижения в шести пилотных городах",
+              "unit": "организаций",
+              "value": 38000
+            }
+          },
+          "time_to_effect": "6–12 месяцев",
+          "time_to_first_signal": "4–6 недель",
+          "version": 1
+        }
+      ]
+    },
+    "id": "demo.option.smb_monthly.v1",
+    "section": "seaf.company.business.options"
+  },
+  {
+    "entity": {
+      "code": "P1",
+      "owner": "demo.role.monetization_analyst",
+      "responsible": "demo.role.monetization_analyst",
+      "reviewer": "demo.role.search_analyst",
+      "title": "План измерения пилота помесячной подписки",
+      "versions": [
+        {
+          "applicability": {
+            "regions": [
+              "demo_city_01",
+              "demo_city_02",
+              "demo_city_03",
+              "demo_city_04",
+              "demo_city_05",
+              "demo_city_06",
+              "demo_city_07",
+              "demo_city_08",
+              "demo_city_09",
+              "demo_city_10",
+              "demo_city_11",
+              "demo_city_12"
+            ],
+            "segments": [
+              "demo.client.smb"
+            ]
+          },
+          "counterfactual": "Конверсию сравниваем по изменениям в процентных пунктах. Для выручки исходную выручку пилота умножаем на коэффициент роста контроля за сопоставимый период. Плановый тренд V0 (+5% в год) и оценка контрфакта по наблюдениям контроля хранятся отдельно\n",
+          "covers": [
+            {
+              "group": "pilot",
+              "options": [
+                {
+                  "option_ref": "demo.option.smb_monthly.v1",
+                  "version": 1
+                }
+              ]
+            },
+            {
+              "group": "control",
+              "options": [
+                {
+                  "option_ref": "demo.option.smb_monthly.v0",
+                  "version": 1
+                }
+              ]
+            }
+          ],
+          "design": "Поэтапный запуск с контрольной группой",
+          "design_note": "Единица назначения — город. Снижение первого платежа и самооформление включены одновременно, отдельных групп для двух факторов нет. Рядов до запуска по городам и интервала неопределённости нет\n",
+          "fixed_at": "2026.12.28",
+          "guard_actions": "Во всех окнах: максимум шесть городов. При нарушении любого защитного порога заморозить расширение. При качестве ниже 58% или отставании выручки от контрфакта остановить новые продажи. Действующие подписки обслуживать на согласованных условиях\n",
+          "mde": {
+            "kind": "Процентные пункты",
+            "note": "Оценка аналитика",
+            "unit": "п.п.",
+            "value": 0.2
+          },
+          "metrics": [
+            {
+              "metric_ref": "demo.metric.revenue",
+              "role": "Результат",
+              "version": 2
+            },
+            {
+              "metric_ref": "demo.metric.conversion",
+              "role": "Опережающий",
+              "version": 1
+            },
+            {
+              "baseline_absent": true,
+              "metric_ref": "demo.metric.self_checkout_share",
+              "role": "Опережающий",
+              "threshold": {
+                "op": "Не ниже",
+                "unit": "%",
+                "value": 70
+              },
+              "version": 1
+            },
+            {
+              "baseline_absent": true,
+              "metric_ref": "demo.metric.churn_monthly",
+              "role": "Защитный",
+              "threshold": {
+                "op": "Не выше",
+                "unit": "%",
+                "value": 6
+              },
+              "version": 1
+            },
+            {
+              "metric_ref": "demo.metric.leads_per_payer",
+              "role": "Защитный",
+              "threshold": {
+                "op": "Не ниже",
+                "unit": "обращений в месяц",
+                "value": 26
+              },
+              "version": 3
+            },
+            {
+              "metric_ref": "demo.metric.search_quality",
+              "role": "Защитный",
+              "threshold": {
+                "op": "Не ниже",
+                "unit": "%",
+                "value": 60
+              },
+              "version": 4
+            },
+            {
+              "metric_ref": "demo.metric.annual_renewal_share",
+              "role": "Защитный",
+              "threshold": {
+                "op": "Не ниже",
+                "unit": "%",
+                "value": 85
+              },
+              "version": 1
+            }
+          ],
+          "parallel_changes": [
+            {
+              "change_ref": "demo.change.ranking_v5",
+              "handling": "Перенос",
+              "note": "Ранжирование перенесено за пределы обеих групп"
+            }
+          ],
+          "version": 1,
+          "windows": [
+            {
+              "decision_rule": "При оценке прироста от 0,3 п.п. относительно контроля продолжать наблюдение в текущем охвате, иначе пересмотреть механизм",
+              "forecasts": [
+                {
+                  "author": "demo.role.monetization_analyst",
+                  "basis": "Экспертная оценка",
+                  "for_option": {
+                    "option_ref": "demo.option.smb_monthly.v1",
+                    "version": 1
+                  },
+                  "on_metric": {
+                    "metric_ref": "demo.metric.conversion",
+                    "version": 1
+                  },
+                  "range": {
+                    "max": 1,
+                    "min": 0.8,
+                    "unit": "%"
+                  }
+                }
+              ],
+              "from": "2027.01.01",
+              "id": "W3",
+              "kind": "Промежуточное",
+              "label": "Январь–март 2027",
+              "review_due": "2027.03.31",
+              "to": "2027.03.31"
+            },
+            {
+              "decision_rule": "Расширение возможно только при достижении нижней границы и соблюдении всех защитных порогов. При превышении оттока сохранить границы пилота и пересмотреть условия\n",
+              "forecasts": [
+                {
+                  "author": "demo.role.smb_director",
+                  "basis": "Экспертная оценка",
+                  "for_option": {
+                    "option_ref": "demo.option.smb_monthly.v1",
+                    "version": 1
+                  },
+                  "on_metric": {
+                    "metric_ref": "demo.metric.revenue",
+                    "version": 2
+                  },
+                  "range": {
+                    "kind": "Относительное, %",
+                    "max": 8,
+                    "min": 5,
+                    "note": "Выше контрфакта",
+                    "unit": "%"
+                  }
+                }
+              ],
+              "from": "2027.01.01",
+              "id": "W6",
+              "kind": "Промежуточное",
+              "label": "Январь–июнь 2027",
+              "review_due": "2027.06.30",
+              "stop_criteria": "Качество выдачи ниже 58% или выручка отстаёт от контрфакта — остановить новые продажи",
+              "to": "2027.06.30"
+            },
+            {
+              "decision_rule": "Оценить годовой результат и затраты. Без оценки затрат решение об окупаемости отложить",
+              "forecasts": [
+                {
+                  "author": "demo.role.smb_director",
+                  "basis": "Экспертная оценка",
+                  "for_option": {
+                    "option_ref": "demo.option.smb_monthly.v1",
+                    "version": 1
+                  },
+                  "on_metric": {
+                    "metric_ref": "demo.metric.revenue",
+                    "version": 2
+                  },
+                  "range": {
+                    "kind": "Относительное, %",
+                    "max": 15,
+                    "min": 8,
+                    "note": "Выше контрфакта",
+                    "unit": "%"
+                  }
+                }
+              ],
+              "from": "2027.01.01",
+              "id": "W12",
+              "kind": "Итоговое",
+              "label": "Январь–декабрь 2027",
+              "review_due": "2027.12.31",
+              "stop_criteria": "Качество выдачи ниже 58% или выручка отстаёт от контрфакта — остановить новые продажи",
+              "to": "2027.12.31"
+            }
+          ]
+        }
+      ]
+    },
+    "id": "demo.plan.smb_monthly.p1",
+    "section": "seaf.company.business.measurement_plans"
+  },
+  {
+    "entity": {
+      "applicability": {
+        "note": "Все регионы присутствия",
+        "segments": [
+          "demo.client.smb"
+        ]
+      },
+      "due": "2027Q4",
+      "fact_status": "Подтверждено",
+      "goal_ref": "demo.goal.smb_regions",
+      "measured_by": {
+        "metric_ref": "demo.metric.revenue",
+        "version": 2
+      },
+      "owner": "demo.role.smb_director",
+      "status": "Установлено",
+      "title": "Выручка МСБ в регионах +25% к концу 2027Q4",
+      "value": {
+        "kind": "Относительное, %",
+        "note": "IV квартал 2027 к IV кварталу 2026",
+        "unit": "%",
+        "value": 25
+      },
+      "version": 1
+    },
+    "id": "demo.target.smb_regions",
+    "section": "seaf.company.business.targets"
+  }
+]

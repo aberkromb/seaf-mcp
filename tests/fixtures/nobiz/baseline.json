@@ -1,0 +1,599 @@
+[
+  {
+    "arguments": {},
+    "response": [
+      {
+        "count": 5,
+        "description": "Служебное: сохранённые представления AS-IS прикладного ландшафта.",
+        "section": "seaf.company.app.diagrams.asis"
+      },
+      {
+        "count": 7,
+        "description": "ИИ-модели: реестр ML/GenAI-моделей.",
+        "section": "seaf.company.ai.models"
+      },
+      {
+        "count": 2,
+        "description": "Автоматизированные системы: реестр ИТ-систем. Интеграции хранятся внутри системы в поле integrations.",
+        "section": "seaf.company.systems"
+      },
+      {
+        "count": 1,
+        "description": "Компоненты систем (уровень C4 Container); связь с системой хранится в компоненте: realizes_system.",
+        "section": "seaf.company.sys_components"
+      },
+      {
+        "count": 1,
+        "description": "Сервисы: опубликованная функциональность/контракт (API), предоставляется системой.",
+        "section": "seaf.company.services"
+      },
+      {
+        "count": 1,
+        "description": "Продукты: что компания предлагает клиенту.",
+        "section": "seaf.company.ba.products"
+      },
+      {
+        "count": 1,
+        "description": "Процессы: повторяемая деятельность бизнеса, производит продукты, использует сервисы.",
+        "section": "seaf.company.ba.processes"
+      },
+      {
+        "count": 2,
+        "description": "Цели изменений.",
+        "section": "seaf.company.change.goals"
+      },
+      {
+        "count": 1,
+        "description": "Люди: владельцы и стейкхолдеры (ссылки через stakeholders.name и др.).",
+        "section": "seaf.company.people"
+      }
+    ],
+    "tool": "list_sections"
+  },
+  {
+    "arguments": {
+      "section": "seaf.company.systems"
+    },
+    "response": {
+      "attributes": {
+        "class": 2,
+        "criticality_level": 2,
+        "description": 1,
+        "integrations": 1,
+        "stakeholders": 1,
+        "title": 2
+      },
+      "count": 2,
+      "description": "Автоматизированные системы: реестр ИТ-систем. Интеграции хранятся внутри системы в поле integrations.",
+      "incoming_relation_fields": [
+        {
+          "field": "consumer",
+          "from_section": "seaf.company.systems.integrations"
+        },
+        {
+          "field": "provider",
+          "from_section": "seaf.company.systems.integrations"
+        },
+        {
+          "field": "realizes_system",
+          "from_section": "seaf.company.sys_components"
+        },
+        {
+          "field": "realization.system",
+          "from_section": "seaf.company.ba.channels"
+        },
+        {
+          "field": "filter_systems",
+          "from_section": "seaf.company.app.diagrams.asis"
+        },
+        {
+          "field": "master_system",
+          "from_section": "seaf.company.da.logical_entities"
+        },
+        {
+          "field": "system",
+          "from_section": "seaf.company.da.physical_tables"
+        },
+        {
+          "field": "realized_in",
+          "from_section": "seaf.company.ai.models"
+        },
+        {
+          "field": "control_flows.realized_in",
+          "from_section": "seaf.company.ai.solutions"
+        },
+        {
+          "field": "domain_knowledge.realized_in",
+          "from_section": "seaf.company.ai.solutions"
+        },
+        {
+          "field": "feedbacks.realized_in",
+          "from_section": "seaf.company.ai.solutions"
+        },
+        {
+          "field": "guardrails.realized_in",
+          "from_section": "seaf.company.ai.solutions"
+        },
+        {
+          "field": "input_interfaces.realized_in",
+          "from_section": "seaf.company.ai.solutions"
+        },
+        {
+          "field": "memory.realized_in",
+          "from_section": "seaf.company.ai.solutions"
+        },
+        {
+          "field": "tools.realized_in",
+          "from_section": "seaf.company.ai.solutions"
+        },
+        {
+          "field": "changed_app_objects.object",
+          "from_section": "seaf.company.artefacts"
+        }
+      ],
+      "outgoing_relation_fields": [
+        {
+          "field": "categories",
+          "target": "seaf.company.categories"
+        },
+        {
+          "field": "integrations.data_flow.data_object",
+          "target": "seaf.company.da.logical_entities"
+        },
+        {
+          "field": "integrations.provider",
+          "target": "seaf.company.systems"
+        },
+        {
+          "field": "integrations.service",
+          "target": "seaf.company.services"
+        },
+        {
+          "field": "integrations.supporting_services.service",
+          "target": "seaf.company.services"
+        },
+        {
+          "field": "is_part_of",
+          "target": "seaf.company.systems"
+        },
+        {
+          "field": "realizes_functions.function",
+          "target": "seaf.company.functions"
+        },
+        {
+          "field": "realizes_functions.service",
+          "target": "seaf.company.services"
+        },
+        {
+          "field": "stakeholders.name",
+          "target": "seaf.company.people"
+        },
+        {
+          "field": "uses_technologies.technology",
+          "target": "seaf.company.technologies"
+        }
+      ],
+      "sample_ids": [
+        "example.system.store",
+        "example.shared.catalog"
+      ],
+      "section": "seaf.company.systems"
+    },
+    "tool": "describe_section"
+  },
+  {
+    "arguments": {
+      "sample_limit": 2,
+      "sections": [
+        "seaf.company.systems",
+        "seaf.company.ba.products"
+      ]
+    },
+    "response": {
+      "note": "samples are capped; use describe_section for one section without samples.",
+      "sections": [
+        {
+          "attributes": {
+            "class": 2,
+            "criticality_level": 2,
+            "description": 1,
+            "integrations": 1,
+            "stakeholders": 1,
+            "title": 2
+          },
+          "count": 2,
+          "description": "Автоматизированные системы: реестр ИТ-систем. Интеграции хранятся внутри системы в поле integrations.",
+          "incoming_relation_fields": [
+            {
+              "field": "consumer",
+              "from_section": "seaf.company.systems.integrations"
+            },
+            {
+              "field": "provider",
+              "from_section": "seaf.company.systems.integrations"
+            },
+            {
+              "field": "realizes_system",
+              "from_section": "seaf.company.sys_components"
+            },
+            {
+              "field": "realization.system",
+              "from_section": "seaf.company.ba.channels"
+            },
+            {
+              "field": "filter_systems",
+              "from_section": "seaf.company.app.diagrams.asis"
+            },
+            {
+              "field": "master_system",
+              "from_section": "seaf.company.da.logical_entities"
+            },
+            {
+              "field": "system",
+              "from_section": "seaf.company.da.physical_tables"
+            },
+            {
+              "field": "realized_in",
+              "from_section": "seaf.company.ai.models"
+            },
+            {
+              "field": "control_flows.realized_in",
+              "from_section": "seaf.company.ai.solutions"
+            },
+            {
+              "field": "domain_knowledge.realized_in",
+              "from_section": "seaf.company.ai.solutions"
+            },
+            {
+              "field": "feedbacks.realized_in",
+              "from_section": "seaf.company.ai.solutions"
+            },
+            {
+              "field": "guardrails.realized_in",
+              "from_section": "seaf.company.ai.solutions"
+            },
+            {
+              "field": "input_interfaces.realized_in",
+              "from_section": "seaf.company.ai.solutions"
+            },
+            {
+              "field": "memory.realized_in",
+              "from_section": "seaf.company.ai.solutions"
+            },
+            {
+              "field": "tools.realized_in",
+              "from_section": "seaf.company.ai.solutions"
+            },
+            {
+              "field": "changed_app_objects.object",
+              "from_section": "seaf.company.artefacts"
+            }
+          ],
+          "outgoing_relation_fields": [
+            {
+              "field": "categories",
+              "target": "seaf.company.categories"
+            },
+            {
+              "field": "integrations.data_flow.data_object",
+              "target": "seaf.company.da.logical_entities"
+            },
+            {
+              "field": "integrations.provider",
+              "target": "seaf.company.systems"
+            },
+            {
+              "field": "integrations.service",
+              "target": "seaf.company.services"
+            },
+            {
+              "field": "integrations.supporting_services.service",
+              "target": "seaf.company.services"
+            },
+            {
+              "field": "is_part_of",
+              "target": "seaf.company.systems"
+            },
+            {
+              "field": "realizes_functions.function",
+              "target": "seaf.company.functions"
+            },
+            {
+              "field": "realizes_functions.service",
+              "target": "seaf.company.services"
+            },
+            {
+              "field": "stakeholders.name",
+              "target": "seaf.company.people"
+            },
+            {
+              "field": "uses_technologies.technology",
+              "target": "seaf.company.technologies"
+            }
+          ],
+          "samples": [
+            {
+              "class": "Каналы обслуживания клиентов (фронтальные решения)",
+              "criticality_level": "Business Critical",
+              "description": "Обслуживает каталог товаров",
+              "integrations": {
+                "i001": {
+                  "service": "example.service.catalog",
+                  "title": "Запрос каталога"
+                }
+              },
+              "stakeholders": [
+                {
+                  "name": "example.person.owner"
+                }
+              ],
+              "title": "Витрина"
+            },
+            {
+              "class": "Продуктовая фабрика (основная деятельность)",
+              "criticality_level": "Business Operational",
+              "title": "Система каталога"
+            }
+          ],
+          "section": "seaf.company.systems"
+        },
+        {
+          "attributes": {
+            "lifecycle_stage": 1,
+            "title": 1
+          },
+          "count": 1,
+          "description": "Продукты: что компания предлагает клиенту.",
+          "incoming_relation_fields": [
+            {
+              "field": "produces",
+              "from_section": "seaf.company.ba.processes"
+            },
+            {
+              "field": "business_usages.business_object",
+              "from_section": "seaf.company.ai.solutions"
+            },
+            {
+              "field": "changed_ba_objects.object",
+              "from_section": "seaf.company.artefacts"
+            }
+          ],
+          "outgoing_relation_fields": [
+            {
+              "field": "distributed_via",
+              "target": "seaf.company.ba.channels"
+            },
+            {
+              "field": "is_part_of",
+              "target": "seaf.company.ba.products"
+            },
+            {
+              "field": "target_clients",
+              "target": "seaf.company.ba.clients"
+            }
+          ],
+          "samples": [
+            {
+              "lifecycle_stage": "Используется и развивается",
+              "title": "Каталог товаров"
+            }
+          ],
+          "section": "seaf.company.ba.products"
+        }
+      ]
+    },
+    "tool": "inspect_sections"
+  },
+  {
+    "arguments": {
+      "id": "example.system.store"
+    },
+    "response": {
+      "entity": {
+        "class": "Каналы обслуживания клиентов (фронтальные решения)",
+        "criticality_level": "Business Critical",
+        "description": "Обслуживает каталог товаров",
+        "integrations": {
+          "i001": {
+            "service": "example.service.catalog",
+            "title": "Запрос каталога"
+          }
+        },
+        "stakeholders": [
+          {
+            "name": "example.person.owner"
+          }
+        ],
+        "title": "Витрина"
+      },
+      "id": "example.system.store",
+      "section": "seaf.company.systems"
+    },
+    "tool": "get_entity"
+  },
+  {
+    "arguments": {
+      "id": "example.shared.catalog"
+    },
+    "response": [
+      {
+        "entity": {
+          "class": "Продуктовая фабрика (основная деятельность)",
+          "criticality_level": "Business Operational",
+          "title": "Система каталога"
+        },
+        "id": "example.shared.catalog",
+        "section": "seaf.company.systems"
+      },
+      {
+        "entity": {
+          "lifecycle_stage": "Используется и развивается",
+          "title": "Каталог товаров"
+        },
+        "id": "example.shared.catalog",
+        "section": "seaf.company.ba.products"
+      }
+    ],
+    "tool": "get_entity"
+  },
+  {
+    "arguments": {
+      "limit": 5,
+      "text": "каталог"
+    },
+    "response": {
+      "items": [
+        {
+          "id": "example.system.store",
+          "section": "seaf.company.systems",
+          "title": "Витрина"
+        },
+        {
+          "id": "example.shared.catalog",
+          "section": "seaf.company.systems",
+          "title": "Система каталога"
+        },
+        {
+          "id": "example.service.catalog",
+          "section": "seaf.company.services",
+          "title": "Чтение каталога"
+        },
+        {
+          "id": "example.shared.catalog",
+          "section": "seaf.company.ba.products",
+          "title": "Каталог товаров"
+        },
+        {
+          "id": "example.process.publish",
+          "section": "seaf.company.ba.processes",
+          "title": "Публикация каталога"
+        }
+      ],
+      "total": 6
+    },
+    "tool": "find_entities"
+  },
+  {
+    "arguments": {
+      "id": "example.system.store"
+    },
+    "response": {
+      "id": "example.system.store",
+      "incoming": [
+        {
+          "count": 1,
+          "field": "realizes_system",
+          "items": [
+            {
+              "id": "example.component.store",
+              "title": "Приложение витрины"
+            }
+          ],
+          "section": "seaf.company.sys_components"
+        }
+      ],
+      "outgoing": [
+        {
+          "count": 1,
+          "field": "integrations.service",
+          "items": [
+            {
+              "id": "example.service.catalog",
+              "title": "Чтение каталога"
+            }
+          ],
+          "target_section": "seaf.company.services"
+        },
+        {
+          "count": 1,
+          "field": "stakeholders.name",
+          "items": [
+            {
+              "id": "example.person.owner",
+              "title": "Владелец витрины"
+            }
+          ],
+          "target_section": "seaf.company.people"
+        }
+      ],
+      "section": "seaf.company.systems",
+      "title": "Витрина"
+    },
+    "tool": "get_relations"
+  },
+  {
+    "arguments": {
+      "id": "example.shared.catalog"
+    },
+    "response": {
+      "id": "example.shared.catalog",
+      "incoming": [
+        {
+          "count": 1,
+          "field": "produces",
+          "items": [
+            {
+              "id": "example.process.publish",
+              "title": "Публикация каталога"
+            }
+          ],
+          "section": "seaf.company.ba.processes"
+        }
+      ],
+      "outgoing": [],
+      "section": "seaf.company.systems",
+      "title": "Система каталога"
+    },
+    "tool": "get_relations"
+  },
+  {
+    "arguments": {
+      "fields": [
+        "title",
+        "criticality_level"
+      ],
+      "limit": 1,
+      "section": "seaf.company.systems",
+      "where": [
+        {
+          "field": "stakeholders",
+          "op": "missing"
+        }
+      ]
+    },
+    "response": {
+      "items": [
+        {
+          "criticality_level": "Business Operational",
+          "id": "example.shared.catalog",
+          "title": "Система каталога"
+        }
+      ],
+      "offset": 0,
+      "section": "seaf.company.systems",
+      "total": 1
+    },
+    "tool": "list_entities"
+  },
+  {
+    "arguments": {
+      "end_section": "seaf.company.systems",
+      "start_section": "seaf.company.people"
+    },
+    "response": {
+      "count": 1,
+      "note": "JOIN не выполняется: используйте поля шагов, чтобы составить запрос (см. find_jsonata_examples → relations.*)",
+      "paths": [
+        [
+          {
+            "direction": "in",
+            "field": "stakeholders.name",
+            "from_section": "seaf.company.people",
+            "to_section": "seaf.company.systems"
+          }
+        ]
+      ]
+    },
+    "tool": "find_relation_paths"
+  }
+]

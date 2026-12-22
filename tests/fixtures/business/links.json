@@ -1,0 +1,1824 @@
+[
+  {
+    "entity": "seaf.company.ba.channels",
+    "path": "owner",
+    "source": "patches",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.ba.clients",
+    "path": "owner",
+    "source": "patches",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.ba.clients",
+    "path": "size_metric.metric_ref",
+    "source": "patches",
+    "to": [
+      "seaf.company.business.metrics"
+    ]
+  },
+  {
+    "entity": "seaf.company.ba.processes",
+    "path": "owner",
+    "source": "patches",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.ba.products",
+    "path": "owner",
+    "source": "patches",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.assumptions",
+    "path": "about_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.channels",
+      "seaf.company.ba.clients",
+      "seaf.company.ba.processes",
+      "seaf.company.ba.products",
+      "seaf.company.business.business_rules",
+      "seaf.company.business.capabilities",
+      "seaf.company.business.decision_points",
+      "seaf.company.business.metric_links",
+      "seaf.company.business.metrics",
+      "seaf.company.business.obligations",
+      "seaf.company.business.offers",
+      "seaf.company.business.org_units",
+      "seaf.company.business.partners",
+      "seaf.company.business.product_capabilities",
+      "seaf.company.business.roles",
+      "seaf.company.business.targets",
+      "seaf.company.business.value_exchanges",
+      "seaf.company.business.value_stages",
+      "seaf.company.business.value_streams",
+      "seaf.company.change.goals",
+      "seaf.company.da.business_terms",
+      "seaf.company.functions",
+      "seaf.company.services",
+      "seaf.company.sys_components",
+      "seaf.company.systems"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.assumptions",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.assumptions",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.assumptions",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.business_rules",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.business_rules",
+    "path": "constrains_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.processes",
+      "seaf.company.business.offers",
+      "seaf.company.business.value_exchanges"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.business_rules",
+    "path": "decision_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.decision_points"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.business_rules",
+    "path": "implements_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.business.obligations"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.business_rules",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.business_rules",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.business_rules",
+    "path": "relations.rule_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.business_rules"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.capabilities",
+    "path": "assessments.confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.capabilities",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.capabilities",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.capabilities",
+    "path": "is_part_of",
+    "source": "links",
+    "to": [
+      "seaf.company.business.capabilities"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.capabilities",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.capabilities",
+    "path": "realized_by.business_term_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.da.business_terms"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.capabilities",
+    "path": "realized_by.process_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.processes"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.capabilities",
+    "path": "realized_by.product_capability_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.business.product_capabilities"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.capabilities",
+    "path": "realized_by.role_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.changes",
+    "path": "activity_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.change.activities"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.changes",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.changes",
+    "path": "decisions.accepted_gaps.decided_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.changes",
+    "path": "decisions.chosen.option_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.options"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.changes",
+    "path": "decisions.decided_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.changes",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.changes",
+    "path": "launches.facts.confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.changes",
+    "path": "launches.facts.review_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.reviews"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.changes",
+    "path": "launches.launched.option_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.options"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.changes",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.changes",
+    "path": "relations.change_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.changes"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.changes",
+    "path": "relations.decided_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.changes",
+    "path": "serves.goal_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.change.goals"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.changes",
+    "path": "serves.target_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.targets"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.decision_points",
+    "path": "automated_in_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.systems"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.decision_points",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.decision_points",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.decision_points",
+    "path": "made_in_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.processes",
+      "seaf.company.business.value_stages"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.decision_points",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.decision_points",
+    "path": "uses_decision_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.business.decision_points"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.effect_calcs",
+    "path": "baseline.option_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.options"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.effect_calcs",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.effect_calcs",
+    "path": "for_option.option_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.options"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.effect_calcs",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.effect_calcs",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.effect_calcs",
+    "path": "versions.author",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.effect_calcs",
+    "path": "versions.cost_gaps.investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.effect_calcs",
+    "path": "versions.inputs.input_metric.metric_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.metrics"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.effect_calcs",
+    "path": "versions.metrics.metric_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.metrics"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.effect_calcs",
+    "path": "versions.uses_assumption_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.business.assumptions"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.evidences",
+    "path": "author",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.evidences",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.evidences",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.evidences",
+    "path": "next_check.responsible",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.evidences",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.evidences",
+    "path": "reviewer",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.evidences",
+    "path": "source.experiment_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.experiments"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.evidences",
+    "path": "source.review_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.reviews"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.evidences",
+    "path": "subject.assumption_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.assumptions"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.evidences",
+    "path": "subject.combination.option_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.options"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.evidences",
+    "path": "subject.delta.option_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.options"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.evidences",
+    "path": "subject.metric_link_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.metric_links"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.evidences",
+    "path": "subject.object_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.channels",
+      "seaf.company.ba.clients",
+      "seaf.company.ba.processes",
+      "seaf.company.ba.products",
+      "seaf.company.business.business_rules",
+      "seaf.company.business.capabilities",
+      "seaf.company.business.decision_points",
+      "seaf.company.business.metric_links",
+      "seaf.company.business.metrics",
+      "seaf.company.business.obligations",
+      "seaf.company.business.offers",
+      "seaf.company.business.org_units",
+      "seaf.company.business.partners",
+      "seaf.company.business.product_capabilities",
+      "seaf.company.business.roles",
+      "seaf.company.business.targets",
+      "seaf.company.business.value_exchanges",
+      "seaf.company.business.value_stages",
+      "seaf.company.business.value_streams",
+      "seaf.company.change.goals",
+      "seaf.company.da.business_terms",
+      "seaf.company.functions",
+      "seaf.company.services",
+      "seaf.company.sys_components",
+      "seaf.company.systems"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.experiments",
+    "path": "by_plan.plan_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.measurement_plans"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.experiments",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.experiments",
+    "path": "groups.options.option_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.options"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.experiments",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.experiments",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.experiments",
+    "path": "parallel_effects.change_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.changes"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.experiments",
+    "path": "responsible",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.measurement_plans",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.measurement_plans",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.measurement_plans",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.measurement_plans",
+    "path": "responsible",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.measurement_plans",
+    "path": "reviewer",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.measurement_plans",
+    "path": "versions.covers.options.option_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.options"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.measurement_plans",
+    "path": "versions.metrics.metric_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.metrics"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.measurement_plans",
+    "path": "versions.parallel_changes.change_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.changes"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.measurement_plans",
+    "path": "versions.windows.forecasts.author",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.measurement_plans",
+    "path": "versions.windows.forecasts.calc.calc_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.effect_calcs"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.measurement_plans",
+    "path": "versions.windows.forecasts.for_option.option_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.options"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.measurement_plans",
+    "path": "versions.windows.forecasts.on_metric.metric_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.metrics"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.metric_links",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.metric_links",
+    "path": "formula.inputs.metric_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.metrics"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.metric_links",
+    "path": "from.metric_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.metrics"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.metric_links",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.metric_links",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.metric_links",
+    "path": "to.metric_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.metrics"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.metrics",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.metrics",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.metrics",
+    "path": "observed_on_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.processes",
+      "seaf.company.business.capabilities",
+      "seaf.company.business.product_capabilities",
+      "seaf.company.business.value_exchanges",
+      "seaf.company.business.value_stages"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.metrics",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.obligations",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.obligations",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.obligations",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.obligations",
+    "path": "regulates_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.processes",
+      "seaf.company.business.offers",
+      "seaf.company.business.value_exchanges"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.obligations",
+    "path": "towards_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.clients",
+      "seaf.company.business.partners",
+      "seaf.company.business.roles"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.offers",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.offers",
+    "path": "exchange_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.business.value_exchanges"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.offers",
+    "path": "includes_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.business.product_capabilities"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.offers",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.offers",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.offers",
+    "path": "product_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.products"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.offers",
+    "path": "sales_channel_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.channels"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.offers",
+    "path": "target_actor_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.clients",
+      "seaf.company.business.partners",
+      "seaf.company.business.roles"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "change_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.changes"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.assumptions.assumption_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.assumptions"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.author",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.behavior_changes.actor_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.clients",
+      "seaf.company.business.partners",
+      "seaf.company.business.roles"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.behavior_changes.stage_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.value_stages"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.costs.investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.delta.confirmation.confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.delta.implementation.confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.delta.ka.artefact_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.artefacts"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.delta.ka.object_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.channels",
+      "seaf.company.ba.clients",
+      "seaf.company.ba.processes",
+      "seaf.company.ba.products",
+      "seaf.company.business.business_rules",
+      "seaf.company.business.capabilities",
+      "seaf.company.business.decision_points",
+      "seaf.company.business.metric_links",
+      "seaf.company.business.metrics",
+      "seaf.company.business.obligations",
+      "seaf.company.business.offers",
+      "seaf.company.business.org_units",
+      "seaf.company.business.partners",
+      "seaf.company.business.product_capabilities",
+      "seaf.company.business.roles",
+      "seaf.company.business.targets",
+      "seaf.company.business.value_exchanges",
+      "seaf.company.business.value_stages",
+      "seaf.company.business.value_streams",
+      "seaf.company.change.goals",
+      "seaf.company.da.business_terms",
+      "seaf.company.functions",
+      "seaf.company.services",
+      "seaf.company.sys_components",
+      "seaf.company.systems"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.delta.lever.actor_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.clients",
+      "seaf.company.business.partners",
+      "seaf.company.business.roles"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.delta.lever.first_metric.metric_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.metrics"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.delta.lever.stage_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.value_stages"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.delta.object_draft.responsible",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.delta.object_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.channels",
+      "seaf.company.ba.clients",
+      "seaf.company.ba.processes",
+      "seaf.company.ba.products",
+      "seaf.company.business.business_rules",
+      "seaf.company.business.capabilities",
+      "seaf.company.business.decision_points",
+      "seaf.company.business.metric_links",
+      "seaf.company.business.metrics",
+      "seaf.company.business.obligations",
+      "seaf.company.business.offers",
+      "seaf.company.business.org_units",
+      "seaf.company.business.partners",
+      "seaf.company.business.product_capabilities",
+      "seaf.company.business.roles",
+      "seaf.company.business.targets",
+      "seaf.company.business.value_exchanges",
+      "seaf.company.business.value_stages",
+      "seaf.company.business.value_streams",
+      "seaf.company.change.goals",
+      "seaf.company.da.business_terms",
+      "seaf.company.functions",
+      "seaf.company.services",
+      "seaf.company.sys_components",
+      "seaf.company.systems"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.delta.party_effects.actor_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.clients",
+      "seaf.company.business.partners",
+      "seaf.company.business.roles"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.delta.party_effects.exchange_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.value_exchanges"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.delta.party_effects.guardrail.metric_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.metrics"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.effect.calc.calc_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.effect_calcs"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.effect.expert.author",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.effect.on_metric.metric_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.metrics"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.effect.reference_class.investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.effect.reference_class.reference_change_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.business.changes"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.mechanism.paths.metric_link_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.business.metric_links"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.obligations.confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.options",
+    "path": "versions.obligations.obligation_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.obligations"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.org_units",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.org_units",
+    "path": "head",
+    "source": "links",
+    "to": [
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.org_units",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.org_units",
+    "path": "is_part_of",
+    "source": "links",
+    "to": [
+      "seaf.company.business.org_units"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.org_units",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.partners",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.partners",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.partners",
+    "path": "is_part_of",
+    "source": "links",
+    "to": [
+      "seaf.company.business.partners"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.partners",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.partners",
+    "path": "size_metric.metric_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.metrics"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.product_capabilities",
+    "path": "actor_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.clients",
+      "seaf.company.business.partners",
+      "seaf.company.business.roles"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.product_capabilities",
+    "path": "availability_facts.evidence_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.evidences"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.product_capabilities",
+    "path": "channel_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.channels"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.product_capabilities",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.product_capabilities",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.product_capabilities",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.product_capabilities",
+    "path": "realized_by.function_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.functions"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.product_capabilities",
+    "path": "realized_by.service_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.services"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.product_capabilities",
+    "path": "realized_by.system_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.systems"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.reviews",
+    "path": "attribution.interfering_change_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.business.changes"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.reviews",
+    "path": "author",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.reviews",
+    "path": "by_plan.plan_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.measurement_plans"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.reviews",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.reviews",
+    "path": "experiment_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.business.experiments"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.reviews",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.reviews",
+    "path": "observations.on_metric.metric_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.metrics"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.reviews",
+    "path": "options.option_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.options"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.reviews",
+    "path": "outcome.decided_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.reviews",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.reviews",
+    "path": "reviewer",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.reviews",
+    "path": "verdicts.on_metric.metric_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.metrics"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.reviews",
+    "path": "write_back.candidate_change_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.business.changes"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.roles",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.roles",
+    "path": "decides_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.business.decision_points"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.roles",
+    "path": "holders",
+    "source": "links",
+    "to": [
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.roles",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.roles",
+    "path": "org_unit_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.org_units"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.roles",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.roles",
+    "path": "performs_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.processes"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.targets",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.targets",
+    "path": "goal_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.change.goals"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.targets",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.targets",
+    "path": "measured_by.metric_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.metrics"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.targets",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.value_exchanges",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.value_exchanges",
+    "path": "derived_from_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.value_exchanges"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.value_exchanges",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.value_exchanges",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.value_exchanges",
+    "path": "parties.actor_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.clients",
+      "seaf.company.business.partners",
+      "seaf.company.business.roles"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.value_exchanges",
+    "path": "volume_metrics.metric_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.business.metrics"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.value_stages",
+    "path": "actor_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.clients",
+      "seaf.company.business.partners",
+      "seaf.company.business.roles"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.value_stages",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.value_stages",
+    "path": "enabled_by_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.business.capabilities"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.value_stages",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.value_stages",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.value_streams",
+    "path": "confirmed_by",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.value_streams",
+    "path": "initiating_actor_ref",
+    "source": "links",
+    "to": [
+      "seaf.company.ba.clients",
+      "seaf.company.business.partners",
+      "seaf.company.business.roles"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.value_streams",
+    "path": "investigator",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.value_streams",
+    "path": "owner",
+    "source": "links",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  },
+  {
+    "entity": "seaf.company.business.value_streams",
+    "path": "stage_refs",
+    "source": "links",
+    "to": [
+      "seaf.company.business.value_stages"
+    ]
+  },
+  {
+    "entity": "seaf.company.change.goals",
+    "path": "owner",
+    "source": "patches",
+    "to": [
+      "seaf.company.business.roles",
+      "seaf.company.people"
+    ]
+  }
+]
