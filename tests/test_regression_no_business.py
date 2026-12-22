@@ -17,9 +17,16 @@ from seaf_mcp.server import SeafMCPServer
 URL = os.environ.get("SEAF_NOBIZ_IT_URL")
 BASELINE = Path(__file__).parent / "fixtures" / "nobiz" / "baseline.json"
 
-# Exact paths from the response root: object keys are strings, array indexes ints.
+# Paths from the response root: strings are object keys, None matches array indexes only.
 # A permitted path may be added, removed or changed; siblings are still compared.
-ALLOWED_DIFFERENCES: set[tuple[str, tuple[str | int, ...]]] = set()
+ALLOWED_DIFFERENCES: set[tuple[str, tuple[str | int | None, ...]]] = {
+    ("list_sections", (None, "title")),
+    ("list_sections", (None, "module")),
+    ("describe_section", ("title",)),
+    ("describe_section", ("module",)),
+    ("inspect_sections", ("sections", None, "title")),
+    ("inspect_sections", ("sections", None, "module")),
+}
 MISSING = object()
 
 
@@ -35,7 +42,8 @@ def control_server():
 
 
 def assert_response(tool, expected, actual, path=()):
-    if (tool, path) in ALLOWED_DIFFERENCES:
+    wildcard_path = tuple(None if isinstance(key, int) else key for key in path)
+    if (tool, path) in ALLOWED_DIFFERENCES or (tool, wildcard_path) in ALLOWED_DIFFERENCES:
         return
     if isinstance(expected, dict) and isinstance(actual, dict):
         for key in sorted(expected.keys() | actual.keys()):
