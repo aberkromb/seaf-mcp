@@ -10,6 +10,7 @@ from mcp.types import ListToolsRequest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
+from seaf_mcp import __version__
 from seaf_mcp.config import Config
 from seaf_mcp.endpoint_catalog import load_catalog
 from seaf_mcp.server import SeafMCPServer
@@ -42,6 +43,14 @@ async def get_tools():
         handler = server.server.request_handlers[ListToolsRequest]
         result = await handler(ListToolsRequest(method="tools/list"))
         return result.root.tools
+    finally:
+        await server.cleanup()
+
+
+async def test_server_reports_package_version():
+    server = SeafMCPServer(Config(api_base_url=BASE, health_check_path="/h"), load_catalog(CATALOG))
+    try:
+        assert server.server.create_initialization_options().server_version == __version__
     finally:
         await server.cleanup()
 

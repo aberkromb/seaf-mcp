@@ -131,10 +131,20 @@ seaf-mcp/
 │   ├── endpoint_catalog.py    # Загрузка endpoints.json
 │   ├── tool_factory.py        # Фильтрация, генерация tools, валидация аргументов
 │   ├── seaf_tools.py          # Высокоуровневые tools (разделы, поиск, связи)
+│   ├── relation_paths.py      # Маршруты между разделами по схеме
+│   ├── problems.py            # Отчёт о проблемах валидации
+│   ├── metamodel_index.py     # Индекс примеров из YAML метамодели
+│   ├── describe_query.py      # Описание результата JSONata-запроса
+│   ├── jsonata_preflight.py   # Проверка выражений до запроса
+│   ├── jsonata_errors.py      # Разбор ошибок JSONata и подсказки
+│   ├── query_log.py           # JSONL-журнал запросов
 │   ├── rest_client.py         # Async HTTP клиент
 │   ├── response_formatter.py  # Форматирование и обрезка ответов
 │   ├── data/
-│   │   └── metamodel_guide.md # Справочник метамодели SEAF
+│   │   ├── metamodel_guide.md     # Справочник метамодели SEAF
+│   │   ├── jsonata_cookbook.json  # Проверенные примеры JSONata
+│   │   ├── business_rules.json    # Расшифровка правил бизнес-модуля
+│   │   └── business_questions/    # Запросы 14 бизнес-вопросов
 │   └── errors.py
 ├── tests/
 ├── endpoints.json

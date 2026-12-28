@@ -71,10 +71,12 @@ class MetamodelIndex:
         root = os.path.realpath(self.path)
         root_prefix = os.path.join(root, "")
         root_name = os.path.basename(root)
+        # The configured path may point inside the business package.
+        root_in_business = BUSINESS_PACKAGE in PurePath(root).parts
         found = []
         for dirpath, dirnames, filenames in os.walk(self.path, followlinks=False):
             parts = (root_name, *PurePath(os.path.relpath(dirpath, self.path)).parts)
-            in_business = BUSINESS_PACKAGE in parts
+            in_business = root_in_business or BUSINESS_PACKAGE in parts
             in_validations = parts[-1] == "validations"
             dirnames[:] = [d for d in dirnames
                            if d not in self.excluded_dirs
@@ -93,7 +95,7 @@ class MetamodelIndex:
                     if (self.excluded_dirs.intersection(target_dirs)
                             or ("validations", "fixtures") in zip((root_name, *target_dirs), target_dirs)):
                         continue
-                    is_business = root_name == BUSINESS_PACKAGE or BUSINESS_PACKAGE in target_dirs
+                    is_business = root_in_business or BUSINESS_PACKAGE in target_dirs
                 try:
                     stat = os.stat(full)
                 except OSError:

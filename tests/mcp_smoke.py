@@ -66,6 +66,11 @@ def result_text(name: str, result: dict) -> tuple[str, str | None]:
             return "TOOL ERROR"
         if name == "list_problems" and isinstance(value, dict) and value.get("items_truncated") is True:
             return "SERVER-TRUNCATED OUTPUT"
+        if name == "find_relation_paths" and isinstance(value, dict) and value.get("truncated") is True:
+            return "SERVER-TRUNCATED OUTPUT"
+        if (name == "get_relations" and isinstance(value, dict)
+                and str(value.get("note", "")).startswith("Some groups truncated to ")):
+            return "SERVER-TRUNCATED OUTPUT"
         if name == "answer_business_question" and any(isinstance(row, dict) and "omitted" in row for row in rows):
             return "SERVER-TRUNCATED OUTPUT"
         return None
