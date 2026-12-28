@@ -23,6 +23,7 @@ docker build -t seaf-mcp:latest .
 | `inspect_sections` | 1-5 разделов за вызов: структура + до 3 образцов на раздел (образцы ограничены) |
 | `find_entities` | Поиск по подстроке в ID/title/description |
 | `get_entity` | Объект по ID. В версионных разделах по умолчанию возвращает последнюю версию в `version_data`; `version` — номер версии или `"all"` для полного `entity.versions` |
+| `get_document` | Текст документа по ID: ADR, КА, ДА и другие артефакты с полем `template` |
 | `get_relations` | Связи объекта: outgoing и incoming, сгруппированные по полю |
 | `metamodel_guide` | Справочник метамодели (также MCP-ресурс `seaf://metamodel-guide`) |
 | `get_dataset` | Именованный датасет `seaf.company.ds.*` целиком (например `seaf.company.ds.people`) |

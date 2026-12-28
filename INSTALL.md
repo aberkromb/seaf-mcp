@@ -181,6 +181,7 @@ JSONL-журнал пишется внутрь контейнера: чтобы 
 | `describe_section` | Атрибуты и поля-связи раздела |
 | `find_entities` | Поиск по подстроке в ID/title/description |
 | `get_entity` | Объект по ID; для версионных разделов можно выбрать `version` или запросить `"all"` |
+| `get_document` | Текст документа по ID: ADR, КА, ДА и другие артефакты |
 | `list_entities` | Объекты раздела с фильтрами (eq/ne/contains/missing/exists) |
 | `get_relations` | Связи в обе стороны; для крупных объектов — `direction`, `field`, `limit` |
 | `metamodel_guide` | Справочник метамодели (также ресурс `seaf://metamodel-guide`) |
