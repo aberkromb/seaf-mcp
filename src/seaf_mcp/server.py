@@ -1,5 +1,6 @@
 """SEAF MCP Server - Main entrypoint."""
 
+import hashlib
 import os
 import re
 import sys
@@ -8,6 +9,7 @@ import logging
 import asyncio
 from logging.handlers import RotatingFileHandler
 from typing import Any
+from urllib.parse import quote
 
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
@@ -150,7 +152,8 @@ class SeafMCPServer:
         self.seaf_tools = SeafTools(self.run_jsonata, self.run_dataset, self.run_dataset_inline,
                                     max_chars=config.max_response_chars,
                                     metamodel_path=config.seaf_metamodel_path,
-                                    read_problems=self.read_problems)
+                                    read_problems=self.read_problems,
+                                    read_document=self.read_document)
         self.seaf_defs = {d["name"]: d for d in self.seaf_tools.definitions()}
         clash = set(self.seaf_defs) & set(self.tool_map)
         if clash:
@@ -373,6 +376,29 @@ class SeafMCPServer:
         ):
             raise RestClientError("Invalid validation problems response: expected [{id, title, items}]")
         return rows
+
+    async def read_document(self, section: str, entity_id: str, template: str) -> str:
+        """Read the source text of the file named in the entity's `template` field.
+
+        The portal resolves files relative to the manifest that declares the object;
+        that location is addressed by md5 of the object's path in the model.
+        """
+        # The portal expects parent directories as an arrow: clients collapse "../" in URLs.
+        file_path = quote(template.strip().replace("../", "←/"), safe="/")
+        for location in (f"/{section}/{entity_id}/template", f"/{section}/{entity_id}"):
+            digest = hashlib.md5(location.encode(), usedforsecurity=False).hexdigest()
+            response = await self.rest_client.call(
+                method="GET", path=f"/seaf-core/api/core/storage/{digest}/{file_path}")
+            # 403 means that the portal does not know this location.
+            if response.status_code != 403:
+                break
+        if response.status_code == 404:
+            raise PortalError(status=404, message=f"Document file '{template}' of '{entity_id}' not found")
+        if not response.is_success():
+            raise _portal_error(response, f"Reading document '{entity_id}'")
+        if isinstance(response.body, str):
+            return response.body
+        return json.dumps(response.body, ensure_ascii=False, indent=2)
 
     async def _execute_seaf_tool(self, tool_name: str, arguments: dict[str, Any]) -> str:
         definition = self.seaf_defs[tool_name]

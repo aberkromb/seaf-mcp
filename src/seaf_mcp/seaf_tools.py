@@ -512,6 +512,7 @@ class RunQuery(Protocol):
 RunDataset = Callable[[str, dict[str, Any] | None], Awaitable[Any]]
 RunDatasetInline = Callable[[str | dict, str, dict[str, Any] | None], Awaitable[Any]]
 ReadProblems = Callable[[], Awaitable[list[dict[str, Any]]]]
+ReadDocument = Callable[[str, str, str], Awaitable[str]]
 
 
 @dataclass(frozen=True)
@@ -546,11 +547,13 @@ class SeafTools:
     def __init__(self, run_query: RunQuery, run_dataset: RunDataset | None = None,
                  run_dataset_inline: RunDatasetInline | None = None,
                  max_chars: int = 50000, metamodel_path: str = "", *,
-                 read_problems: ReadProblems | None = None):
+                 read_problems: ReadProblems | None = None,
+                 read_document: ReadDocument | None = None):
         self.run_query = run_query
         self.run_dataset = run_dataset
         self.run_dataset_inline = run_dataset_inline
         self.read_problems = read_problems
+        self.read_document = read_document
         self.max_chars = max_chars
         self._catalog: SectionCatalog | None = None
         self._relations: dict[str, list[Relation]] | None = None
@@ -703,6 +706,25 @@ class SeafTools:
                 # Enrichment is optional; do not discard a successful entity read.
                 logger.warning("Could not load get_entity version_refs: %s", exc)
         return results if isinstance(found, list) else results[0]
+
+    async def get_document(self, args: dict) -> Any:
+        entity_id = args["id"]
+        found = await self._read_full_entity(entity_id)
+        if isinstance(found, dict) and "error" in found:
+            return found
+        rows = found if isinstance(found, list) else [found]
+        parts = []
+        for row in rows:
+            entity = row["entity"] if isinstance(row["entity"], dict) else {}
+            template = entity.get("template")
+            if not isinstance(template, str) or not template.strip():
+                continue
+            text = await self.read_document(row["section"], entity_id, template)
+            facts = [f"{key}: {entity[key]}" for key in ("title", "status", "version") if entity.get(key)]
+            parts.append("\n".join([f"id: {entity_id}", f"section: {row['section']}", *facts, "", text]))
+        if not parts:
+            return {"error": f"Entity '{entity_id}' has no document (no template field). Use get_entity."}
+        return "\n\n".join(parts)
 
     async def _add_version_refs(self, visible: list[tuple[dict, Any]]) -> None:
         # Ordinary reads must not depend on a separate schema request.
@@ -1166,6 +1188,15 @@ class SeafTools:
                  "anyOf": [{"type": "integer"}, {"type": "string", "enum": ["all"]}],
                  "description": "Номер версии или 'all' для полного объекта; по умолчанию последняя версия.",
              }}, ["id"])},
+            {"name": "get_document", "title": "Текст документа", "handler": self.get_document,
+             "description": "Когда вызывать: нужен текст документа модели — ADR, концептуальной или детальной "
+                            "архитектуры, другого артефакта из seaf.company.artefacts. Возвращает название, "
+                            "статус, версию и исходный текст файла из поля template. Вставки вида "
+                            "![...](@entity/...) портал строит из модели: их данные отдаёт get_entity. "
+                            "ID неизвестен — сначала list_entities по разделу seaf.company.artefacts. "
+                            "Дальше: get_entity (поля и ссылки документа) или get_relations (его связи).",
+             "inputSchema": schema({"id": {"type": "string", "description": "ID документа, например example.adr.adr_0001"}},
+                                   ["id"])},
             {"name": "find_entities", "title": "Поиск объектов", "handler": self.find_entities,
              "description": "Когда вызывать: известно только примерное название объекта (система, сервис, "
                             "человек) — поиск по подстроке в ID/title/description всех разделов (или одного). "
