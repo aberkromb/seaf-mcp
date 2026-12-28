@@ -14,6 +14,7 @@ from mcp.server.stdio import stdio_server
 from mcp.types import Tool, TextContent, Resource, ToolAnnotations
 import json
 
+from . import __version__
 from .config import load_config, Config
 from .endpoint_catalog import load_catalog, Endpoint, EndpointCatalog
 from .tool_factory import filter_and_create_tools, validate_arguments
@@ -133,7 +134,7 @@ class SeafMCPServer:
         )
         
         # Create MCP server
-        self.server = Server("seaf-mcp")
+        self.server = Server("seaf-mcp", version=__version__)
         
         # Filter endpoints and create tools
         self.tools, self.skipped, self.tool_map = filter_and_create_tools(catalog.endpoints)

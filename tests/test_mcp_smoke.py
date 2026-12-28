@@ -75,10 +75,14 @@ def test_server_truncation_fails_even_if_expectation_matches():
 @pytest.mark.parametrize(("tool", "payload", "truncated"), [
     ("list_problems", {"items_truncated": True, "items": [], "total": 2}, True),
     ("answer_business_question", [{"question": 1, "answer_count": 3, "omitted": "ask separately"}], True),
-    ("example", {"items_truncated": True, "omitted": "regular data field"}, False),
+    ("find_relation_paths", {"paths": [], "count": 10, "truncated": True}, True),
+    ("get_relations", {"outgoing": [], "note": "Some groups truncated to 20 items (see count)."}, True),
+    ("get_relations", {"outgoing": [], "note": "regular note"}, False),
+    ("example", {"items_truncated": True, "omitted": "regular data field", "truncated": True,
+                 "note": "Some groups truncated to 20 items"}, False),
 ])
 def test_json_truncation_markers_are_tool_specific(tool, payload, truncated):
-    marker = "omitted" if tool == "answer_business_question" else "items_truncated"
+    marker = list(payload[0] if isinstance(payload, list) else payload)[-1]
     completed = run_smoke(["--call", tool, "--expect", f"{tool}={marker}"], INIT, LIST, reply(json.dumps(payload)))
     assert completed.returncode == (1 if truncated else 0)
     assert ("SERVER-TRUNCATED OUTPUT" in completed.stdout) is truncated

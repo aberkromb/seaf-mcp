@@ -144,6 +144,17 @@ def test_business_expression_limit_is_local(tmp_path):
     assert tighter_entries and all(len(e["expression"]) <= 4_999 for e in tighter_entries)
 
 
+@pytest.mark.parametrize("subdir", ["", "change", "change/presentations"])
+def test_business_limit_applies_when_path_is_inside_package(tmp_path, subdir):
+    package = tmp_path / "seaf-company-business"
+    target = package / "change/presentations"
+    write(target / "view.yaml", json.dumps({
+        "short": {"source": "x" * 5_000}, "long": {"source": "x" * 5_001}}))
+    (target / "alias.yaml").symlink_to("view.yaml")
+    entries = MetamodelIndex(str(package / subdir)).entries()
+    assert [len(e["expression"]) for e in entries] == [5_000, 5_000]
+
+
 def test_broken_file_does_not_break_index(tree):
     idx = MetamodelIndex(str(tree))
     assert idx.entries() and idx.skipped_files == 1
